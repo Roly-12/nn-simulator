@@ -120,26 +120,25 @@ tbody tr:nth-child(even) { background: #fafbfc; }
 .disclaimer { color: var(--muted); font-size: 0.8rem; margin-top: 24px; }
 .site-footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 16px; border-top: 1px solid var(--border); }
 
-.durations { border: 0; padding: 0; min-width: 0; }
-.durations legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
-.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.choice { cursor: pointer; }
-.choice input { position: absolute; opacity: 0; pointer-events: none; }
-.choice span {
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.choice {
   display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 12px 8px; border: 2px solid var(--border); border-radius: 10px;
-  background: #fbfcfd; transition: border-color 0.15s, background 0.15s;
+  padding: 10px 8px; border: 2px solid var(--border); border-radius: 10px;
+  background: #fbfcfd; cursor: pointer; font: inherit;
+  transition: border-color 0.15s, background 0.15s;
 }
-.choice strong { color: var(--navy); font-size: 1.05rem; }
+.choice:hover { border-color: #b9d9c8; }
+.choice strong { color: var(--navy); font-size: 1rem; }
 .choice em { font-style: normal; color: var(--muted); font-size: 0.85rem; }
-.choice input:checked + span { border-color: var(--green); background: #eaf6f0; }
-.choice input:checked + span em { color: var(--green); font-weight: 600; }
-.choice input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+.choice[aria-pressed="true"] { border-color: var(--green); background: #eaf6f0; }
+.choice[aria-pressed="true"] em { color: var(--green); font-weight: 600; }
+.choice:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.field .hint { display: block; margin-top: 8px; }
 .input-wrap input[type="date"] { padding-right: 12px; }
 tbody tr.selected { background: #eaf6f0; font-weight: 600; }
 .choice strong, .choice em { white-space: nowrap; }
 @media (max-width: 480px) {
   .choices { gap: 6px; }
-  .choice span { padding: 10px 4px; }
+  .choice { padding: 10px 4px; }
   .choice strong { font-size: 0.95rem; }
 }

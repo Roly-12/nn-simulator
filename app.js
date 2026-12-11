@@ -14,19 +14,27 @@
   $('start').value = toInputDate(new Date());
   $('year').textContent = new Date().getFullYear();
 
-  $('amount').addEventListener('input', () => { $('amount-range').value = $('amount').value; update(); });
-  $('amount-range').addEventListener('input', () => { $('amount').value = $('amount-range').value; update(); });
+  [['amount', 'amount-range'], ['days', 'days-range']].forEach(([num, range]) => {
+    $(num).addEventListener('input', () => { $(range).value = $(num).value; update(); });
+    $(range).addEventListener('input', () => { $(num).value = $(range).value; update(); });
+  });
   $('start').addEventListener('input', update);
-  document.querySelectorAll('input[name="days"]').forEach((r) => r.addEventListener('change', update));
+  document.querySelectorAll('.choice').forEach((btn) => btn.addEventListener('click', () => {
+    $('days').value = $('days-range').value = btn.dataset.days;
+    update();
+  }));
   $('loan-form').addEventListener('submit', (e) => e.preventDefault());
 
   function readInputs() {
     const principal = parseFloat($('amount').value);
-    const days = parseInt(document.querySelector('input[name="days"]:checked').value, 10);
+    const days = Number($('days').value);
     const [y, m, d] = ($('start').value || '').split('-').map(Number);
 
     if (!(principal > 0)) return { error: 'Veuillez saisir un montant supérieur à 0 FCFA.' };
     if (principal > 1000000000) return { error: 'Le montant ne peut pas dépasser 1 000 000 000 FCFA.' };
+    if (!Number.isInteger(days) || days < Loan.MIN_DAYS || days > Loan.MAX_DAYS) {
+      return { error: 'La durée doit être un nombre entier de jours entre ' + Loan.MIN_DAYS + ' et ' + Loan.MAX_DAYS + '.' };
+    }
     if (!y || !m || !d) return { error: 'Veuillez indiquer la date du prêt.' };
 
     return { principal, days, start: new Date(y, m - 1, d) };
@@ -41,6 +49,8 @@
       return;
     }
     err.hidden = true;
+    document.querySelectorAll('.choice').forEach((btn) =>
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.days) === input.days)));
 
     const res = Loan.simulate(input);
 
@@ -61,7 +71,8 @@
   function renderCompare(input) {
     const tbody = document.querySelector('#compare tbody');
     const frag = document.createDocumentFragment();
-    Object.keys(Loan.RATES).map(Number).forEach((days) => {
+    const list = [...new Set([...Loan.BASE_DAYS, input.days])].sort((a, b) => a - b);
+    list.forEach((days) => {
       const r = Loan.simulate({ ...input, days });
       const tr = document.createElement('tr');
       if (days === input.days) tr.className = 'selected';

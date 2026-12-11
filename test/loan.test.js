@@ -1,9 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { RATES, simulate } = require('../loan.js');
+const { rateFor, simulate } = require('../loan.js');
 
-test('grille des taux : 10 j = 10 %, 20 j = 20 %, 30 j = 30 %', () => {
-  assert.deepStrictEqual(RATES, { 10: 10, 20: 20, 30: 30 });
+test('grille de base : 10 j = 10 %, 20 j = 20 %, 30 j = 30 %', () => {
+  assert.strictEqual(rateFor(10), 10);
+  assert.strictEqual(rateFor(20), 20);
+  assert.strictEqual(rateFor(30), 30);
+});
+
+test('durées intermédiaires : 1 % par jour', () => {
+  assert.strictEqual(rateFor(12), 12);
+  assert.strictEqual(rateFor(15), 15);
+  assert.strictEqual(rateFor(25), 25);
+  assert.strictEqual(rateFor(28), 28);
+  assert.strictEqual(simulate({ principal: 200000, days: 15 }).total, 230000);
 });
 
 test('100 000 FCFA sur 10 jours', () => {
@@ -23,6 +33,8 @@ test("l'échéance passe correctement d'un mois et d'une année à l'autre", () 
   assert.deepStrictEqual(r.dueDate, new Date(2027, 0, 14));
 });
 
-test('durée non proposée refusée', () => {
-  assert.throws(() => simulate({ principal: 50000, days: 15 }));
+test('durée hors limites refusée', () => {
+  assert.throws(() => simulate({ principal: 50000, days: 0 }));
+  assert.throws(() => simulate({ principal: 50000, days: 31 }));
+  assert.throws(() => simulate({ principal: 50000, days: 12.5 }));
 });
