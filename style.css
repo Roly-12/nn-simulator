@@ -142,3 +142,5 @@ tbody tr.selected { background: #eaf6f0; font-weight: 600; }
   .choice { padding: 10px 4px; }
   .choice strong { font-size: 0.95rem; }
 }
+
+.btn-block { display: block; width: 100%; margin-top: 16px; padding: 12px; font-size: 1rem; font-weight: 600; }
