@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulateur de prêt — N&amp;N Investissement</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <span class="brand-mark">N&amp;N</span>
+      <div>
+        <div class="brand-name">N&amp;N Investissement</div>
+        <div class="brand-sub">Filiale du groupe N&amp;N</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1>Simulateur de prêt</h1>
+    <p class="intro">Estimez vos mensualités et le coût total de votre financement en quelques secondes.</p>
+
+    <div class="layout">
+      <form id="loan-form" class="card" novalidate>
+        <h2>Votre projet</h2>
+
+        <div class="field">
+          <label for="amount">Montant emprunté</label>
+          <div class="input-wrap">
+            <input type="number" id="amount" min="1000" max="10000000" step="1000" value="150000" required>
+            <span class="unit">€</span>
+          </div>
+          <input type="range" id="amount-range" min="1000" max="1000000" step="1000" value="150000" aria-label="Montant emprunté">
+        </div>
+
+        <div class="field">
+          <label for="rate">Taux d'intérêt annuel</label>
+          <div class="input-wrap">
+            <input type="number" id="rate" min="0" max="20" step="0.05" value="3.5" required>
+            <span class="unit">%</span>
+          </div>
+          <input type="range" id="rate-range" min="0" max="10" step="0.05" value="3.5" aria-label="Taux d'intérêt annuel">
+        </div>
+
+        <div class="field">
+          <label for="years">Durée</label>
+          <div class="input-wrap">
+            <input type="number" id="years" min="1" max="30" step="1" value="20" required>
+            <span class="unit">ans</span>
+          </div>
+          <input type="range" id="years-range" min="1" max="30" step="1" value="20" aria-label="Durée en années">
+        </div>
+
+        <div class="field">
+          <label for="insurance">Taux d'assurance annuel <span class="optional">(facultatif)</span></label>
+          <div class="input-wrap">
+            <input type="number" id="insurance" min="0" max="2" step="0.01" value="0.30">
+            <span class="unit">%</span>
+          </div>
+          <small class="hint">Calculé sur le capital initial emprunté.</small>
+        </div>
+
+        <p id="error" class="error" role="alert" hidden></p>
+      </form>
+
+      <section class="card results" aria-live="polite">
+        <h2>Résultat</h2>
+        <div class="monthly">
+          <span class="label">Mensualité (assurance incluse)</span>
+          <span id="monthly-total" class="big">—</span>
+          <span class="detail">dont <strong id="monthly-loan">—</strong> de crédit et <strong id="monthly-ins">—</strong> d'assurance</span>
+        </div>
+
+        <dl class="summary">
+          <div><dt>Montant emprunté</dt><dd id="sum-amount">—</dd></div>
+          <div><dt>Coût des intérêts</dt><dd id="sum-interest">—</dd></div>
+          <div><dt>Coût de l'assurance</dt><dd id="sum-insurance">—</dd></div>
+          <div class="total"><dt>Coût total du crédit</dt><dd id="sum-cost">—</dd></div>
+          <div class="total"><dt>Montant total remboursé</dt><dd id="sum-total">—</dd></div>
+        </dl>
+
+        <div class="bar" aria-hidden="true">
+          <span id="bar-capital" class="bar-capital"></span>
+          <span id="bar-interest" class="bar-interest"></span>
+          <span id="bar-insurance" class="bar-insurance"></span>
+        </div>
+        <ul class="legend">
+          <li><i class="bar-capital"></i>Capital</li>
+          <li><i class="bar-interest"></i>Intérêts</li>
+          <li><i class="bar-insurance"></i>Assurance</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="table-head">
+        <h2>Tableau d'amortissement</h2>
+        <div class="table-actions">
+          <label class="toggle"><input type="checkbox" id="monthly-view"> Détail mensuel</label>
+          <button type="button" id="export-csv" class="btn">Exporter en CSV</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="schedule">
+          <thead>
+            <tr>
+              <th id="col-period">Année</th>
+              <th>Mensualités</th>
+              <th>Capital remboursé</th>
+              <th>Intérêts</th>
+              <th>Assurance</th>
+              <th>Capital restant dû</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="disclaimer">
+      Simulation donnée à titre indicatif, sans valeur contractuelle. Elle ne constitue pas une offre de prêt.
+      Les conditions définitives (taux, assurance, frais de dossier, garanties) dépendent de l'étude de votre dossier.
+      Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager.
+    </p>
+  </main>
+
+  <footer class="site-footer">© <span id="year"></span> N&amp;N Investissement — Groupe N&amp;N</footer>
+
+  <script src="loan.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
