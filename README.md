@@ -5,15 +5,21 @@ Les montants sont exprimés en francs CFA (FCFA), arrondis à l'unité.
 
 ## Fonctionnalités
 
-- Saisie du montant, du taux annuel, de la durée et du taux d'assurance (champs + curseurs)
-- Calcul instantané de la mensualité (crédit + assurance)
-- Coût des intérêts, coût de l'assurance, coût total du crédit et montant total remboursé
-- Répartition visuelle capital / intérêts / assurance
-- Tableau d'amortissement annuel ou mensuel, exportable en CSV (compatible Excel)
+- Prêt de courte durée, remboursé en une seule fois à l'échéance
+- Grille de taux fixes selon la durée :
 
-Calcul : prêt amortissable à mensualités constantes,
-`M = C × r / (1 − (1 + r)^−n)` avec `r` le taux mensuel et `n` le nombre de mois.
-L'assurance est calculée sur le capital initial.
+  | Durée | Taux |
+  |---|---|
+  | 10 jours | 10 % |
+  | 20 jours | 20 % |
+  | 30 jours | 30 % |
+
+- Saisie du montant (champ + curseur), choix de la durée et de la date du prêt
+- Calcul instantané des intérêts, du montant total à rembourser et de la date d'échéance
+- Tableau comparatif des trois durées
+
+Calcul : `intérêts = montant × taux`, `total = montant + intérêts` (taux appliqué une seule fois,
+pas d'intérêts composés). La grille des taux se modifie dans `loan.js` (constante `RATES`).
 
 ## Utilisation
 

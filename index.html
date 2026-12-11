@@ -20,46 +20,35 @@
 
   <main class="container">
     <h1>Simulateur de prêt</h1>
-    <p class="intro">Estimez vos mensualités et le coût total de votre financement en quelques secondes.</p>
+    <p class="intro">Prêt de courte durée : choisissez le montant et la durée, et voyez tout de suite la somme à rembourser.</p>
 
     <div class="layout">
       <form id="loan-form" class="card" novalidate>
-        <h2>Votre projet</h2>
+        <h2>Votre demande</h2>
 
         <div class="field">
           <label for="amount">Montant emprunté</label>
           <div class="input-wrap">
-            <input type="number" id="amount" min="100000" max="5000000000" step="100000" value="25000000" required>
+            <input type="number" id="amount" min="1000" max="1000000000" step="5000" value="100000" required inputmode="numeric">
             <span class="unit">FCFA</span>
           </div>
-          <input type="range" id="amount-range" min="500000" max="500000000" step="500000" value="25000000" aria-label="Montant emprunté">
+          <input type="range" id="amount-range" min="10000" max="5000000" step="5000" value="100000" aria-label="Montant emprunté">
         </div>
 
-        <div class="field">
-          <label for="rate">Taux d'intérêt annuel</label>
-          <div class="input-wrap">
-            <input type="number" id="rate" min="0" max="30" step="0.05" value="8" required>
-            <span class="unit">%</span>
+        <fieldset class="field durations">
+          <legend>Durée du prêt</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="days" value="10" checked><span><strong>10 jours</strong><em>Taux 10 %</em></span></label>
+            <label class="choice"><input type="radio" name="days" value="20"><span><strong>20 jours</strong><em>Taux 20 %</em></span></label>
+            <label class="choice"><input type="radio" name="days" value="30"><span><strong>30 jours</strong><em>Taux 30 %</em></span></label>
           </div>
-          <input type="range" id="rate-range" min="0" max="20" step="0.05" value="8" aria-label="Taux d'intérêt annuel">
-        </div>
+        </fieldset>
 
         <div class="field">
-          <label for="years">Durée</label>
+          <label for="start">Date du prêt</label>
           <div class="input-wrap">
-            <input type="number" id="years" min="1" max="30" step="1" value="10" required>
-            <span class="unit">ans</span>
+            <input type="date" id="start" required>
           </div>
-          <input type="range" id="years-range" min="1" max="30" step="1" value="20" aria-label="Durée en années">
-        </div>
-
-        <div class="field">
-          <label for="insurance">Taux d'assurance annuel <span class="optional">(facultatif)</span></label>
-          <div class="input-wrap">
-            <input type="number" id="insurance" min="0" max="5" step="0.01" value="0.50">
-            <span class="unit">%</span>
-          </div>
-          <small class="hint">Calculé sur le capital initial emprunté.</small>
         </div>
 
         <p id="error" class="error" role="alert" hidden></p>
@@ -68,51 +57,36 @@
       <section class="card results" aria-live="polite">
         <h2>Résultat</h2>
         <div class="monthly">
-          <span class="label">Mensualité (assurance incluse)</span>
-          <span id="monthly-total" class="big">—</span>
-          <span class="detail">dont <strong id="monthly-loan">—</strong> de crédit et <strong id="monthly-ins">—</strong> d'assurance</span>
+          <span class="label">Montant total à rembourser</span>
+          <span id="total" class="big">—</span>
+          <span class="detail">en une seule fois, au plus tard le <strong id="due">—</strong></span>
         </div>
 
         <dl class="summary">
           <div><dt>Montant emprunté</dt><dd id="sum-amount">—</dd></div>
-          <div><dt>Coût des intérêts</dt><dd id="sum-interest">—</dd></div>
-          <div><dt>Coût de l'assurance</dt><dd id="sum-insurance">—</dd></div>
-          <div class="total"><dt>Coût total du crédit</dt><dd id="sum-cost">—</dd></div>
-          <div class="total"><dt>Montant total remboursé</dt><dd id="sum-total">—</dd></div>
+          <div><dt>Durée</dt><dd id="sum-days">—</dd></div>
+          <div><dt>Taux appliqué</dt><dd id="sum-rate">—</dd></div>
+          <div class="total"><dt>Intérêts à payer</dt><dd id="sum-interest">—</dd></div>
+          <div class="total"><dt>Montant total à rembourser</dt><dd id="sum-total">—</dd></div>
         </dl>
 
         <div class="bar" aria-hidden="true">
           <span id="bar-capital" class="bar-capital"></span>
           <span id="bar-interest" class="bar-interest"></span>
-          <span id="bar-insurance" class="bar-insurance"></span>
         </div>
         <ul class="legend">
-          <li><i class="bar-capital"></i>Capital</li>
+          <li><i class="bar-capital"></i>Montant emprunté</li>
           <li><i class="bar-interest"></i>Intérêts</li>
-          <li><i class="bar-insurance"></i>Assurance</li>
         </ul>
       </section>
     </div>
 
     <section class="card">
-      <div class="table-head">
-        <h2>Tableau d'amortissement</h2>
-        <div class="table-actions">
-          <label class="toggle"><input type="checkbox" id="monthly-view"> Détail mensuel</label>
-          <button type="button" id="export-csv" class="btn">Exporter en CSV</button>
-        </div>
-      </div>
+      <h2>Comparer les durées</h2>
       <div class="table-wrap">
-        <table id="schedule">
+        <table id="compare">
           <thead>
-            <tr>
-              <th id="col-period">Année</th>
-              <th>Échéances</th>
-              <th>Capital remboursé</th>
-              <th>Intérêts</th>
-              <th>Assurance</th>
-              <th>Capital restant dû</th>
-            </tr>
+            <tr><th>Durée</th><th>Taux</th><th>Intérêts</th><th>Total à rembourser</th><th>Échéance</th></tr>
           </thead>
           <tbody></tbody>
         </table>
@@ -121,7 +95,7 @@
 
     <p class="disclaimer">
       Simulation donnée à titre indicatif, sans valeur contractuelle. Elle ne constitue pas une offre de prêt.
-      Les conditions définitives (taux, assurance, frais de dossier, garanties) dépendent de l'étude de votre dossier.
+      Les conditions définitives dépendent de l'étude de votre dossier.
       Un crédit vous engage et doit être remboursé. Vérifiez vos capacités de remboursement avant de vous engager.
     </p>
   </main>

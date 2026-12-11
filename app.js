@@ -4,40 +4,32 @@
   const $ = (id) => document.getElementById(id);
   // Franc CFA : pas de subdivision, montants arrondis à l'unité
   const num = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
-  const fmt = (n) => num.format(Math.round(n)) + '\u00a0FCFA';
+  const fmt = (n) => num.format(Math.round(n)) + ' FCFA';
+  const dateFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const shortDate = new Intl.DateTimeFormat('fr-FR');
 
-  const pairs = [
-    ['amount', 'amount-range'],
-    ['rate', 'rate-range'],
-    ['years', 'years-range'],
-  ];
+  const toInputDate = (d) =>
+    [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 
-  let last = null;
-
-  // Synchronise les champs numériques et les curseurs
-  pairs.forEach(([num, range]) => {
-    $(num).addEventListener('input', () => { $(range).value = $(num).value; update(); });
-    $(range).addEventListener('input', () => { $(num).value = $(range).value; update(); });
-  });
-  $('insurance').addEventListener('input', update);
-  $('monthly-view').addEventListener('change', renderTable);
-  $('export-csv').addEventListener('click', exportCsv);
-  $('loan-form').addEventListener('submit', (e) => e.preventDefault());
+  $('start').value = toInputDate(new Date());
   $('year').textContent = new Date().getFullYear();
+
+  $('amount').addEventListener('input', () => { $('amount-range').value = $('amount').value; update(); });
+  $('amount-range').addEventListener('input', () => { $('amount').value = $('amount-range').value; update(); });
+  $('start').addEventListener('input', update);
+  document.querySelectorAll('input[name="days"]').forEach((r) => r.addEventListener('change', update));
+  $('loan-form').addEventListener('submit', (e) => e.preventDefault());
 
   function readInputs() {
     const principal = parseFloat($('amount').value);
-    const annualRate = parseFloat($('rate').value);
-    const years = parseInt($('years').value, 10);
-    const insuranceRate = parseFloat($('insurance').value) || 0;
+    const days = parseInt(document.querySelector('input[name="days"]:checked').value, 10);
+    const [y, m, d] = ($('start').value || '').split('-').map(Number);
 
     if (!(principal > 0)) return { error: 'Veuillez saisir un montant supérieur à 0 FCFA.' };
-    if (principal > 5000000000) return { error: 'Le montant ne peut pas dépasser 5 000 000 000 FCFA.' };
-    if (!(annualRate >= 0) || annualRate > 30) return { error: 'Le taux doit être compris entre 0 % et 30 %.' };
-    if (!(years >= 1) || years > 40) return { error: 'La durée doit être comprise entre 1 et 40 ans.' };
-    if (insuranceRate < 0 || insuranceRate > 5) return { error: "Le taux d'assurance doit être compris entre 0 % et 5 %." };
+    if (principal > 1000000000) return { error: 'Le montant ne peut pas dépasser 1 000 000 000 FCFA.' };
+    if (!y || !m || !d) return { error: 'Veuillez indiquer la date du prêt.' };
 
-    return { principal, annualRate, years, insuranceRate };
+    return { principal, days, start: new Date(y, m - 1, d) };
   }
 
   function update() {
@@ -51,63 +43,36 @@
     err.hidden = true;
 
     const res = Loan.simulate(input);
-    last = { input, res };
 
-    $('monthly-total').textContent = fmt(res.monthlyTotal);
-    $('monthly-loan').textContent = fmt(res.monthlyPayment);
-    $('monthly-ins').textContent = fmt(res.monthlyInsurance);
-    $('sum-amount').textContent = fmt(input.principal);
-    $('sum-interest').textContent = fmt(res.totalInterest);
-    $('sum-insurance').textContent = fmt(res.totalInsurance);
-    $('sum-cost').textContent = fmt(res.totalCost);
-    $('sum-total').textContent = fmt(res.totalRepaid);
+    $('total').textContent = fmt(res.total);
+    $('due').textContent = dateFmt.format(res.dueDate);
+    $('sum-amount').textContent = fmt(res.principal);
+    $('sum-days').textContent = res.days + ' jours';
+    $('sum-rate').textContent = res.rate + ' %';
+    $('sum-interest').textContent = fmt(res.interest);
+    $('sum-total').textContent = fmt(res.total);
 
-    const t = res.totalRepaid;
-    $('bar-capital').style.width = (input.principal / t) * 100 + '%';
-    $('bar-interest').style.width = (res.totalInterest / t) * 100 + '%';
-    $('bar-insurance').style.width = (res.totalInsurance / t) * 100 + '%';
+    $('bar-capital').style.width = (res.principal / res.total) * 100 + '%';
+    $('bar-interest').style.width = (res.interest / res.total) * 100 + '%';
 
-    renderTable();
+    renderCompare(input);
   }
 
-  function rows() {
-    if (!last) return [];
-    const monthly = $('monthly-view').checked;
-    return monthly
-      ? last.res.schedule.map((r) => ({ label: 'Mois ' + r.month, ...r }))
-      : Loan.yearly(last.res.schedule).map((r) => ({ label: 'Année ' + r.year, ...r }));
-  }
-
-  function renderTable() {
-    $('col-period').textContent = $('monthly-view').checked ? 'Mois' : 'Année';
-    const tbody = document.querySelector('#schedule tbody');
+  function renderCompare(input) {
+    const tbody = document.querySelector('#compare tbody');
     const frag = document.createDocumentFragment();
-    for (const r of rows()) {
+    Object.keys(Loan.RATES).map(Number).forEach((days) => {
+      const r = Loan.simulate({ ...input, days });
       const tr = document.createElement('tr');
-      [r.label, fmt(r.payment + r.insurance), fmt(r.capital), fmt(r.interest), fmt(r.insurance), fmt(r.balance)]
-        .forEach((v) => {
-          const td = document.createElement('td');
-          td.textContent = v;
-          tr.appendChild(td);
-        });
+      if (days === input.days) tr.className = 'selected';
+      [days + ' jours', r.rate + ' %', fmt(r.interest), fmt(r.total), shortDate.format(r.dueDate)].forEach((v) => {
+        const td = document.createElement('td');
+        td.textContent = v;
+        tr.appendChild(td);
+      });
       frag.appendChild(tr);
-    }
+    });
     tbody.replaceChildren(frag);
-  }
-
-  function exportCsv() {
-    if (!last) return;
-    const n = (x) => Math.round(x).toString();
-    const header = ['Période', 'Échéance assurance incluse (FCFA)', 'Capital remboursé (FCFA)', 'Intérêts (FCFA)', 'Assurance (FCFA)', 'Capital restant dû (FCFA)'];
-    const lines = [header.join(';')].concat(
-      rows().map((r) => [r.label, n(r.payment + r.insurance), n(r.capital), n(r.interest), n(r.insurance), n(r.balance)].join(';'))
-    );
-    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'tableau-amortissement-nn-investissement.csv';
-    a.click();
-    URL.revokeObjectURL(a.href);
   }
 
   update();

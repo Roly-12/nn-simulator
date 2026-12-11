@@ -1,36 +1,28 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { monthlyPayment, simulate, yearly } = require('../loan.js');
+const { RATES, simulate } = require('../loan.js');
 
-const close = (a, b, eps = 0.01) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
-
-test('mensualité classique : 150 000 € à 3,5 % sur 20 ans', () => {
-  close(monthlyPayment(150000, 3.5, 240), 869.93);
+test('grille des taux : 10 j = 10 %, 20 j = 20 %, 30 j = 30 %', () => {
+  assert.deepStrictEqual(RATES, { 10: 10, 20: 20, 30: 30 });
 });
 
-test('taux nul : capital divisé par le nombre de mois', () => {
-  close(monthlyPayment(12000, 0, 12), 1000);
+test('100 000 FCFA sur 10 jours', () => {
+  const r = simulate({ principal: 100000, days: 10, start: new Date(2026, 11, 11) });
+  assert.strictEqual(r.interest, 10000);
+  assert.strictEqual(r.total, 110000);
+  assert.deepStrictEqual(r.dueDate, new Date(2026, 11, 21));
 });
 
-test('le capital est entièrement remboursé', () => {
-  const res = simulate({ principal: 200000, annualRate: 4, years: 25, insuranceRate: 0.3 });
-  assert.strictEqual(res.schedule.length, 300);
-  close(res.schedule.at(-1).balance, 0);
-  const capital = res.schedule.reduce((s, r) => s + r.capital, 0);
-  close(capital, 200000);
+test('250 000 FCFA sur 20 et 30 jours', () => {
+  assert.strictEqual(simulate({ principal: 250000, days: 20 }).total, 300000);
+  assert.strictEqual(simulate({ principal: 250000, days: 30 }).total, 325000);
 });
 
-test('assurance et coût total', () => {
-  const res = simulate({ principal: 100000, annualRate: 3, years: 10, insuranceRate: 0.36 });
-  close(res.monthlyInsurance, 30);
-  close(res.totalInsurance, 3600);
-  close(res.totalCost, res.totalInterest + 3600);
-  close(res.totalRepaid, 100000 + res.totalCost);
+test("l'échéance passe correctement d'un mois et d'une année à l'autre", () => {
+  const r = simulate({ principal: 50000, days: 30, start: new Date(2026, 11, 15) });
+  assert.deepStrictEqual(r.dueDate, new Date(2027, 0, 14));
 });
 
-test('regroupement annuel', () => {
-  const res = simulate({ principal: 50000, annualRate: 5, years: 5 });
-  const y = yearly(res.schedule);
-  assert.strictEqual(y.length, 5);
-  close(y.reduce((s, r) => s + r.interest, 0), res.totalInterest);
+test('durée non proposée refusée', () => {
+  assert.throws(() => simulate({ principal: 50000, days: 15 }));
 });
