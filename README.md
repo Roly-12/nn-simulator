@@ -1,6 +1,7 @@
 # Simulateur de prêt — N&N Investissement
 
-Simulateur de prêt simple pour N&N Investissement, filiale du groupe N&N.
+Simulateur de prêt simple pour N&N Investissement, filiale de N&N Groupe.
+Les montants sont exprimés en francs CFA (FCFA), arrondis à l'unité.
 
 ## Fonctionnalités
 
@@ -33,6 +34,7 @@ node --test
 | `style.css` | Mise en forme |
 | `loan.js` | Calculs (fonctions pures, testables) |
 | `app.js` | Interface et interactions |
+| `assets/` | Logo N&N Groupe (emblème et version complète) |
 | `test/loan.test.js` | Tests des calculs |
 
 > Simulation indicative, sans valeur contractuelle.

@@ -2,8 +2,9 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
-  const fmt = (n) => eur.format(n);
+  // Franc CFA : pas de subdivision, montants arrondis à l'unité
+  const num = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+  const fmt = (n) => num.format(Math.round(n)) + '\u00a0FCFA';
 
   const pairs = [
     ['amount', 'amount-range'],
@@ -30,8 +31,8 @@
     const years = parseInt($('years').value, 10);
     const insuranceRate = parseFloat($('insurance').value) || 0;
 
-    if (!(principal > 0)) return { error: 'Veuillez saisir un montant supérieur à 0 €.' };
-    if (principal > 10000000) return { error: 'Le montant ne peut pas dépasser 10 000 000 €.' };
+    if (!(principal > 0)) return { error: 'Veuillez saisir un montant supérieur à 0 FCFA.' };
+    if (principal > 5000000000) return { error: 'Le montant ne peut pas dépasser 5 000 000 000 FCFA.' };
     if (!(annualRate >= 0) || annualRate > 30) return { error: 'Le taux doit être compris entre 0 % et 30 %.' };
     if (!(years >= 1) || years > 40) return { error: 'La durée doit être comprise entre 1 et 40 ans.' };
     if (insuranceRate < 0 || insuranceRate > 5) return { error: "Le taux d'assurance doit être compris entre 0 % et 5 %." };
@@ -96,8 +97,8 @@
 
   function exportCsv() {
     if (!last) return;
-    const n = (x) => x.toFixed(2).replace('.', ',');
-    const header = ['Période', 'Échéance (assurance incluse)', 'Capital remboursé', 'Intérêts', 'Assurance', 'Capital restant dû'];
+    const n = (x) => Math.round(x).toString();
+    const header = ['Période', 'Échéance assurance incluse (FCFA)', 'Capital remboursé (FCFA)', 'Intérêts (FCFA)', 'Assurance (FCFA)', 'Capital restant dû (FCFA)'];
     const lines = [header.join(';')].concat(
       rows().map((r) => [r.label, n(r.payment + r.insurance), n(r.capital), n(r.interest), n(r.insurance), n(r.balance)].join(';'))
     );

@@ -4,15 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Simulateur de prêt — N&amp;N Investissement</title>
+  <link rel="icon" type="image/png" href="assets/logo-emblem.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="site-header">
     <div class="brand">
-      <span class="brand-mark">N&amp;N</span>
+      <img class="brand-logo" src="assets/logo-emblem.png" alt="Logo N&amp;N Groupe" width="56" height="46">
       <div>
         <div class="brand-name">N&amp;N Investissement</div>
-        <div class="brand-sub">Filiale du groupe N&amp;N</div>
+        <div class="brand-sub">Filiale de N&amp;N Groupe · Partenaire de vos ambitions</div>
       </div>
     </div>
   </header>
@@ -28,25 +29,25 @@
         <div class="field">
           <label for="amount">Montant emprunté</label>
           <div class="input-wrap">
-            <input type="number" id="amount" min="1000" max="10000000" step="1000" value="150000" required>
-            <span class="unit">€</span>
+            <input type="number" id="amount" min="100000" max="5000000000" step="100000" value="25000000" required>
+            <span class="unit">FCFA</span>
           </div>
-          <input type="range" id="amount-range" min="1000" max="1000000" step="1000" value="150000" aria-label="Montant emprunté">
+          <input type="range" id="amount-range" min="500000" max="500000000" step="500000" value="25000000" aria-label="Montant emprunté">
         </div>
 
         <div class="field">
           <label for="rate">Taux d'intérêt annuel</label>
           <div class="input-wrap">
-            <input type="number" id="rate" min="0" max="20" step="0.05" value="3.5" required>
+            <input type="number" id="rate" min="0" max="30" step="0.05" value="8" required>
             <span class="unit">%</span>
           </div>
-          <input type="range" id="rate-range" min="0" max="10" step="0.05" value="3.5" aria-label="Taux d'intérêt annuel">
+          <input type="range" id="rate-range" min="0" max="20" step="0.05" value="8" aria-label="Taux d'intérêt annuel">
         </div>
 
         <div class="field">
           <label for="years">Durée</label>
           <div class="input-wrap">
-            <input type="number" id="years" min="1" max="30" step="1" value="20" required>
+            <input type="number" id="years" min="1" max="30" step="1" value="10" required>
             <span class="unit">ans</span>
           </div>
           <input type="range" id="years-range" min="1" max="30" step="1" value="20" aria-label="Durée en années">
@@ -55,7 +56,7 @@
         <div class="field">
           <label for="insurance">Taux d'assurance annuel <span class="optional">(facultatif)</span></label>
           <div class="input-wrap">
-            <input type="number" id="insurance" min="0" max="2" step="0.01" value="0.30">
+            <input type="number" id="insurance" min="0" max="5" step="0.01" value="0.50">
             <span class="unit">%</span>
           </div>
           <small class="hint">Calculé sur le capital initial emprunté.</small>
@@ -106,7 +107,7 @@
           <thead>
             <tr>
               <th id="col-period">Année</th>
-              <th>Mensualités</th>
+              <th>Échéances</th>
               <th>Capital remboursé</th>
               <th>Intérêts</th>
               <th>Assurance</th>
@@ -125,7 +126,7 @@
     </p>
   </main>
 
-  <footer class="site-footer">© <span id="year"></span> N&amp;N Investissement — Groupe N&amp;N</footer>
+  <footer class="site-footer">© <span id="year"></span> N&amp;N Investissement — N&amp;N Groupe · Investissement &amp; Progrès</footer>
 
   <script src="loan.js"></script>
   <script src="app.js"></script>
