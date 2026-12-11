@@ -34,7 +34,8 @@ node --test
 | `style.css` | Mise en forme |
 | `loan.js` | Calculs (fonctions pures, testables) |
 | `app.js` | Interface et interactions |
-| `assets/` | Logo N&N Groupe (emblème et version complète) |
+| `assets/` | Logo N&N Groupe et icônes (onglet, écran d'accueil) |
+| `manifest.webmanifest` | Nom et icônes pour l'ajout à l'écran d'accueil |
 | `test/loan.test.js` | Tests des calculs |
 
 > Simulation indicative, sans valeur contractuelle.
