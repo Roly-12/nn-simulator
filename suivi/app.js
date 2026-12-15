@@ -1,4 +1,4 @@
-/* NN Suivi — interface. Écrit sans syntaxe récente pour fonctionner
+/* N&N Suivi — interface. Écrit sans syntaxe récente pour fonctionner
    aussi sur les navigateurs de téléphone plus anciens. */
 (function () {
   'use strict';
@@ -584,7 +584,7 @@
     openForm({
       title: 'Corriger le solde « ' + b.wallet.name + ' »',
       fields: [
-        { type: 'info', name: 'i', label: 'Solde calculé par NN Suivi : ' + fmt(b.balance) + '. Indiquez le montant réellement disponible (caisse comptée, solde affiché par le mobile money ou la banque).' },
+        { type: 'info', name: 'i', label: 'Solde calculé par N&N Suivi : ' + fmt(b.balance) + '. Indiquez le montant réellement disponible (caisse comptée, solde affiché par le mobile money ou la banque).' },
         { name: 'balance', label: 'Solde réel aujourd\'hui', type: 'amount', allowNegative: true, value: b.balance }
       ],
       onSubmit: function (v) {
@@ -655,7 +655,7 @@
       var hist = h('ul', { className: 'list' });
       S.sortByDateDesc(g.contributions).forEach(function (c) {
         hist.appendChild(h('li', null, [
-          h('div', { className: 'li-main' }, [h('div', null, c.opening ? 'Déjà épargné (avant NN Suivi)' : shortDate(c.date)),
+          h('div', { className: 'li-main' }, [h('div', null, c.opening ? 'Déjà épargné (avant N&N Suivi)' : shortDate(c.date)),
             c.opening ? null : h('div', { className: 'li-sub' }, (c.amount < 0 ? 'vers ' : 'depuis ') + walletName(a, c.walletId))]),
           h('span', { className: 'amount ' + (c.amount < 0 ? 'out' : 'in') }, (c.amount < 0 ? '− ' : '+ ') + fmt(Math.abs(c.amount))),
           h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Supprimer cette ligne',
@@ -987,7 +987,7 @@
 
   function renderPinCard() {
     var on = L.isEnabled();
-    $('pin-status').textContent = on ? 'Code activé : il est demandé à chaque ouverture de NN Suivi.' : 'Aucun code : toute personne qui ouvre l\'application sur ce téléphone voit vos comptes.';
+    $('pin-status').textContent = on ? 'Code activé : il est demandé à chaque ouverture de N&N Suivi.' : 'Aucun code : toute personne qui ouvre l\'application sur ce téléphone voit vos comptes.';
     var box = clear($('pin-actions'));
     if (!on) {
       box.appendChild(h('button', { type: 'button', className: 'btn', onclick: function () { pinDialog(false); } }, 'Activer un code'));
@@ -1028,7 +1028,7 @@
       var st = null;
       try { st = S.normalizeState(JSON.parse(reader.result)); } catch (e) { st = null; }
       input.value = '';
-      if (!st) { err.textContent = 'Ce fichier n\'est pas une sauvegarde NN Suivi valide.'; err.hidden = false; return; }
+      if (!st) { err.textContent = 'Ce fichier n\'est pas une sauvegarde N&N Suivi valide.'; err.hidden = false; return; }
       if (!window.confirm('Remplacer toutes les données actuelles par cette sauvegarde (' + plural(st.accounts.length, 'compte') + ') ?')) return;
       err.hidden = true;
       state = st; save(); runRecurring(); show('accueil'); flash('Sauvegarde restaurée.');
@@ -1043,7 +1043,7 @@
   }
 
   $('reset-all').addEventListener('click', function () {
-    if (!window.confirm('Effacer définitivement tous les comptes et toutes les données de NN Suivi sur cet appareil ?')) return;
+    if (!window.confirm('Effacer définitivement tous les comptes et toutes les données de N&N Suivi sur cet appareil ?')) return;
     if (!window.confirm('Dernière confirmation : tout sera perdu. Continuer ?')) return;
     wipeAll(); show('accueil'); flash('Toutes les données ont été effacées.');
   });
@@ -1065,7 +1065,7 @@
   function renderInstall() {
     $('install-btn').hidden = !installEvent;
     var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone;
-    $('offline-status').textContent = (standalone ? 'NN Suivi est installée sur cet appareil. ' : '') +
+    $('offline-status').textContent = (standalone ? 'N&N Suivi est installée sur cet appareil. ' : '') +
       (offlineReady ? 'Fonctionnement hors ligne : prêt.' : 'Fonctionnement hors ligne : disponible une fois l\'application ouverte depuis internet (adresse en https).');
   }
 
@@ -1095,7 +1095,7 @@
   }
 
   function forgot() {
-    if (!window.confirm('Le code ne peut pas être récupéré. Pour continuer, il faut effacer toutes les données de NN Suivi sur cet appareil, puis restaurer une sauvegarde si vous en avez une. Effacer maintenant ?')) return;
+    if (!window.confirm('Le code ne peut pas être récupéré. Pour continuer, il faut effacer toutes les données de N&N Suivi sur cet appareil, puis restaurer une sauvegarde si vous en avez une. Effacer maintenant ?')) return;
     if (!window.confirm('Dernière confirmation : tous les comptes de cet appareil seront effacés. Continuer ?')) return;
     wipeAll();
     window.location.reload();

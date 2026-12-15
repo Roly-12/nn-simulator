@@ -1,4 +1,4 @@
-/* NN Suivi — outils d'interface : création d'éléments, fenêtre de saisie, graphique.
+/* N&N Suivi — outils d'interface : création d'éléments, fenêtre de saisie, graphique.
    Écrit sans syntaxe récente pour fonctionner aussi sur les navigateurs de téléphone plus anciens. */
 (function (root) {
   'use strict';

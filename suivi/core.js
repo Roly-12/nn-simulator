@@ -1,5 +1,5 @@
 /**
- * NN Suivi — logique métier (fonctions pures, sans accès à la page).
+ * N&N Suivi — logique métier (fonctions pures, sans accès à la page).
  * Utilisable dans le navigateur (window.Suivi) et sous Node.js (tests).
  * Écrit sans syntaxe récente pour fonctionner sur les téléphones plus anciens.
  *
@@ -456,7 +456,7 @@
   }
 
   /**
-   * Crée un objectif. `g.initial` : somme déjà épargnée avant d'utiliser NN Suivi.
+   * Crée un objectif. `g.initial` : somme déjà épargnée avant d'utiliser N&N Suivi.
    * Elle compte dans la progression, mais pas dans l'épargne du mois ni dans les moyens de paiement.
    */
   function addGoal(account, g, today) {
@@ -669,7 +669,7 @@
     var income = sum(tx, function (t) { return t.type === 'revenu' ? t.amount : 0; });
     var expense = sum(tx, function (t) { return t.type === 'depense' ? t.amount : 0; });
 
-    // Les sommes « déjà épargnées » avant NN Suivi (opening) ne comptent pas comme épargne du mois.
+    // Les sommes « déjà épargnées » avant N&N Suivi (opening) ne comptent pas comme épargne du mois.
     var savedGoals = 0;
     account.goals.forEach(function (g) {
       g.contributions.forEach(function (c) { if (!c.opening && monthKey(c.date) === month) savedGoals += c.amount; });
@@ -757,14 +757,14 @@
     { t: 'La règle 50 / 30 / 20', d: 'Visez 50 % du revenu pour les besoins essentiels, 30 % pour les envies et au moins 20 % pour l\'épargne et l\'investissement.' },
     { t: 'Une épargne de précaution', d: 'Gardez l\'équivalent de 3 à 6 mois de dépenses sur un compte disponible à tout moment, pour faire face aux imprévus sans vous endetter.' },
     { t: 'Notez chaque dépense', d: 'Même les petites : transport, crédit téléphone, boissons… Ce sont elles qui, cumulées, font fondre le budget.' },
-    { t: 'Automatisez ce qui revient', d: 'Salaire, loyer, abonnements : enregistrez-les une fois en opération automatique, NN Suivi les ajoute chaque mois.' },
+    { t: 'Automatisez ce qui revient', d: 'Salaire, loyer, abonnements : enregistrez-les une fois en opération automatique, N&N Suivi les ajoute chaque mois.' },
     { t: 'Investissez à date fixe', d: 'Un versement régulier, même modeste, vaut mieux qu\'un gros versement occasionnel. Choisissez une date juste après votre salaire.' },
     { t: 'Ne mettez pas tout au même endroit', d: 'Répartissez votre épargne entre plusieurs supports (épargne disponible, placement à terme, projet) pour limiter les risques.' },
     { t: 'Surveillez les frais mobile money', d: 'Les frais de retrait et de transfert s\'additionnent vite. Notez-les lors des transferts pour savoir ce qu\'ils vous coûtent par mois.' },
     { t: 'La tontine, oui, mais avec méthode', d: 'Une tontine discipline l\'épargne. Notez chaque cotisation comme un versement d\'objectif et choisissez des membres de confiance.' },
     { t: 'Attendez 48 heures', d: 'Avant un achat important non prévu, attendez deux jours. Si l\'envie est passée, l\'argent reste dans votre poche.' },
     { t: 'Remboursez d\'abord les dettes chères', d: 'Un crédit à taux élevé coûte souvent plus que ce que rapporte un placement. Soldez-le en priorité.' },
-    { t: 'Fixez des objectifs précis', d: '« Épargner » est vague ; « 500 000 FCFA pour la rentrée en septembre » se planifie. NN Suivi calcule le montant à mettre de côté chaque mois.' },
+    { t: 'Fixez des objectifs précis', d: '« Épargner » est vague ; « 500 000 FCFA pour la rentrée en septembre » se planifie. N&N Suivi calcule le montant à mettre de côté chaque mois.' },
     { t: 'Prévoyez les dépenses annuelles', d: 'Rentrée scolaire, fêtes, assurances : divisez leur coût par 12 et épargnez-le chaque mois pour ne pas être surpris.' },
     { t: 'Faites le point chaque mois', d: 'En fin de mois, comparez vos dépenses à vos budgets, vérifiez vos soldes et ajustez le mois suivant. Cinq minutes suffisent.' },
     { t: 'Relevez la valeur de vos placements', d: 'Une fois par mois ou par trimestre, notez la valeur affichée sur votre relevé : vous verrez si le placement rapporte vraiment.' },
@@ -882,7 +882,7 @@
 
   /** Calendrier (.ics) des prochains versements, avec rappel le jour même à 8 h. */
   function toICS(account, today, count) {
-    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//N&N Groupe//NN Suivi//FR', 'CALSCALE:GREGORIAN'];
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//N&N Groupe//N&N Suivi//FR', 'CALSCALE:GREGORIAN'];
     var stamp = today.replace(/-/g, '') + 'T000000Z';
     account.plans.forEach(function (plan) {
       schedule(plan, today, null, count || 12).forEach(function (d) {
@@ -890,7 +890,7 @@
         lines.push('BEGIN:VEVENT', 'UID:' + plan.id + '-' + day + '@nn-suivi', 'DTSTAMP:' + stamp,
           'DTSTART;VALUE=DATE:' + day, 'DTEND;VALUE=DATE:' + addDays(d, 1).replace(/-/g, ''),
           'SUMMARY:' + icsText('Investir ' + fmt(plan.amount).replace(/\u00a0/g, ' ') + ' — ' + plan.name),
-          'DESCRIPTION:' + icsText('Versement prévu dans NN Suivi (' + account.name + '). Pensez à le cocher une fois fait.'),
+          'DESCRIPTION:' + icsText('Versement prévu dans N&N Suivi (' + account.name + '). Pensez à le cocher une fois fait.'),
           'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText('Investir — ' + plan.name), 'TRIGGER:PT8H', 'END:VALARM',
           'END:VEVENT');
       });

@@ -1,15 +1,15 @@
-/* NN Suivi — fonctionnement hors ligne.
+/* N&N Suivi — fonctionnement hors ligne.
    Les fichiers de l'application sont gardés en cache : elle s'ouvre même sans connexion.
    Changer VERSION à chaque mise à jour des fichiers pour que les téléphones la reçoivent. */
-var VERSION = 'nn-suivi-v2';
+var VERSION = 'nn-suivi-v3';
 var FILES = [
   './',
   'index.html',
-  'style.css?v=2',
-  'core.js?v=2',
-  'lock.js?v=2',
-  'ui.js?v=2',
-  'app.js?v=2',
+  'style.css?v=3',
+  'core.js?v=3',
+  'lock.js?v=3',
+  'ui.js?v=3',
+  'app.js?v=3',
   'manifest.webmanifest',
   '../assets/logo-emblem.png',
   '../assets/favicon-48.png',

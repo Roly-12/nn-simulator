@@ -3,25 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>NN Suivi — Épargne et dépenses · N&amp;N Groupe</title>
-  <meta name="description" content="NN Suivi : suivez vos dépenses, épargnez avec des objectifs et investissez régulièrement. Jusqu'à 5 comptes.">
+  <title>N&amp;N Suivi — Épargne et dépenses · N&amp;N Groupe</title>
+  <meta name="description" content="N&amp;N Suivi : suivez vos dépenses, épargnez avec des objectifs et investissez régulièrement. Jusqu'à 5 comptes.">
   <meta name="theme-color" content="#0d2f57">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="NN Suivi">
-  <meta name="application-name" content="NN Suivi">
+  <meta name="apple-mobile-web-app-title" content="N&amp;N Suivi">
+  <meta name="application-name" content="N&amp;N Suivi">
   <link rel="icon" type="image/png" sizes="48x48" href="../assets/favicon-48.png">
   <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <!-- ===== Écran de verrouillage ===== -->
   <div id="lock-screen" class="lock-screen" hidden>
     <div class="lock-box">
       <img src="../assets/logo-emblem.png" alt="Logo N&amp;N Groupe" width="72" height="59">
-      <div class="lock-title">NN Suivi</div>
+      <div class="lock-title">N&amp;N Suivi</div>
       <p id="lock-msg" class="lock-msg" role="status">Saisissez votre code</p>
       <div id="lock-dots" class="lock-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div id="lock-pad" class="lock-pad">
@@ -39,7 +39,7 @@
     <div class="brand">
       <img class="brand-logo" src="../assets/logo-emblem.png" alt="Logo N&amp;N Groupe" width="56" height="46">
       <div class="brand-text">
-        <div class="brand-name">NN Suivi</div>
+        <div class="brand-name">N&amp;N Suivi</div>
         <div class="brand-sub">N&amp;N Groupe · Épargne &amp; dépenses</div>
       </div>
       <button type="button" id="lock-btn" class="icon-btn" aria-label="Verrouiller l'application" title="Verrouiller" hidden>🔒</button>
@@ -193,7 +193,7 @@
             <label class="check"><input type="checkbox" id="tx-repeat"> Répéter automatiquement</label>
             <div id="tx-repeat-box" class="repeat-box" hidden>
               <select id="tx-repeat-freq" aria-label="Fréquence de répétition"></select>
-              <small class="hint">Pour le salaire, le loyer, les abonnements… NN Suivi ajoutera l'opération à chaque échéance, à partir de la date choisie.</small>
+              <small class="hint">Pour le salaire, le loyer, les abonnements… N&amp;N Suivi ajoutera l'opération à chaque échéance, à partir de la date choisie.</small>
             </div>
           </div>
           <p class="error" role="alert" hidden></p>
@@ -231,7 +231,7 @@
 
       <section class="card">
         <h2>Budgets mensuels</h2>
-        <p class="hint">Fixez un plafond par catégorie : NN Suivi vous prévient à 80 % et en cas de dépassement. Laissez vide pour ne pas suivre une catégorie.</p>
+        <p class="hint">Fixez un plafond par catégorie : N&amp;N Suivi vous prévient à 80 % et en cas de dépassement. Laissez vide pour ne pas suivre une catégorie.</p>
         <form id="budget-form" class="budget-grid" novalidate></form>
         <button type="button" class="btn" id="budget-save">Enregistrer les budgets</button>
       </section>
@@ -240,7 +240,7 @@
     <!-- ===== Épargne ===== -->
     <section class="view" id="view-epargne" hidden>
       <h1>Mon épargne</h1>
-      <p class="intro">Créez un objectif (fonds d'urgence, rentrée scolaire, terrain, tontine…). NN Suivi calcule combien mettre de côté chaque mois pour l'atteindre à temps.</p>
+      <p class="intro">Créez un objectif (fonds d'urgence, rentrée scolaire, terrain, tontine…). N&amp;N Suivi calcule combien mettre de côté chaque mois pour l'atteindre à temps.</p>
       <div class="grid-2 top">
         <div id="goal-list" class="stack"></div>
         <form id="goal-form" class="card" novalidate>
@@ -371,7 +371,7 @@
           <h2>Code de verrouillage</h2>
           <p class="hint" id="pin-status"></p>
           <div class="btn-row" id="pin-actions"></div>
-          <p class="hint" style="margin-top:12px">Le code empêche une autre personne qui prend votre téléphone d'ouvrir NN Suivi. L'application se verrouille aussi après une minute en arrière-plan. Il ne chiffre pas les données : gardez votre téléphone verrouillé lui aussi.</p>
+          <p class="hint" style="margin-top:12px">Le code empêche une autre personne qui prend votre téléphone d'ouvrir N&amp;N Suivi. L'application se verrouille aussi après une minute en arrière-plan. Il ne chiffre pas les données : gardez votre téléphone verrouillé lui aussi.</p>
         </section>
 
         <section class="card">
@@ -389,8 +389,8 @@
       </div>
 
       <section class="card" id="install-card">
-        <h2>Installer NN Suivi sur le téléphone</h2>
-        <p class="hint">Une fois installée, NN Suivi s'ouvre depuis l'écran d'accueil comme une application et fonctionne sans connexion internet.</p>
+        <h2>Installer N&amp;N Suivi sur le téléphone</h2>
+        <p class="hint">Une fois installée, N&amp;N Suivi s'ouvre depuis l'écran d'accueil comme une application et fonctionne sans connexion internet.</p>
         <button type="button" class="btn" id="install-btn" hidden>Installer l'application</button>
         <ul class="install-steps">
           <li><b>Android (Chrome)</b> : menu ⋮ puis « Ajouter à l'écran d'accueil » ou « Installer l'application ».</li>
@@ -401,12 +401,12 @@
     </section>
 
     <p class="disclaimer">
-      NN Suivi est un outil de suivi personnel. Les conseils sont généraux et ne constituent pas un conseil en investissement personnalisé.
+      N&amp;N Suivi est un outil de suivi personnel. Les conseils sont généraux et ne constituent pas un conseil en investissement personnalisé.
       Tout placement comporte un risque de perte.
     </p>
   </main>
 
-  <footer class="site-footer">© <span id="year"></span> NN Suivi — N&amp;N Groupe · Investissement &amp; Progrès</footer>
+  <footer class="site-footer">© <span id="year"></span> N&amp;N Suivi — N&amp;N Groupe · Investissement &amp; Progrès</footer>
   </div>
 
   <!-- ===== Fenêtre de saisie (modifier, verser, transférer…) ===== -->
@@ -420,9 +420,9 @@
     </div>
   </div>
 
-  <script src="core.js?v=2"></script>
-  <script src="lock.js?v=2"></script>
-  <script src="ui.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="core.js?v=3"></script>
+  <script src="lock.js?v=3"></script>
+  <script src="ui.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

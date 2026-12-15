@@ -304,7 +304,7 @@ test('migration d\'une sauvegarde de la première version', () => {
 test('code PIN : empreinte SHA-256 correcte, code jamais stocké en clair', () => {
   const L = require('../suivi/lock.js');
   const crypto = require('node:crypto');
-  for (const s of ['', 'abc', 'é€ NN Suivi', 'x'.repeat(200)]) {
+  for (const s of ['', 'abc', 'é€ N&N Suivi', 'x'.repeat(200)]) {
     assert.strictEqual(L.sha256(s), crypto.createHash('sha256').update(s, 'utf8').digest('hex'));
   }
   const h = L.hashPin('1234', 'sel');

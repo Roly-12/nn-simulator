@@ -1,5 +1,5 @@
 /**
- * NN Suivi — code PIN.
+ * N&N Suivi — code PIN.
  * Le code n'est jamais enregistré en clair : seule son empreinte (SHA-256 répété, avec sel) l'est.
  * Le code empêche une autre personne qui prend le téléphone d'ouvrir l'application ;
  * il ne chiffre pas les données enregistrées dans le navigateur.

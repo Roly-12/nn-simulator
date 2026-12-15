@@ -427,3 +427,11 @@ body.modal-open { overflow: hidden; }
 .lock-box .link-btn { margin-top: 18px; }
 .is-locked #app, .is-locked .modal { display: none !important; }
 @media (max-width: 420px) { .plan-meta div:last-child { grid-column: span 2; } }
+.brand-name { white-space: nowrap; }
+@media (max-width: 400px) {
+  .brand { gap: 8px; }
+  .brand-logo { height: 38px; }
+  .brand-name { font-size: 1.05rem; }
+  .account-switch select { max-width: 124px; }
+  #lock-btn { width: 32px; height: 32px; font-size: 0.95rem; flex: none; }
+}

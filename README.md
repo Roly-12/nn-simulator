@@ -5,11 +5,11 @@ Ce dépôt contient deux applications web indépendantes, qui partagent le logo 
 | Application | Adresse | Rôle |
 |---|---|---|
 | Simulateur de prêt N&N Investissement | `index.html` (racine) | Calcul d'un prêt de courte durée |
-| **NN Suivi** | `suivi/index.html` | Suivi des dépenses, épargne et investissements réguliers |
+| **N&N Suivi** | `suivi/index.html` | Suivi des dépenses, épargne et investissements réguliers |
 
 ---
 
-# NN Suivi
+# N&N Suivi
 
 Application personnelle de suivi budgétaire, en français et en FCFA, utilisable sur téléphone (installable sur l'écran d'accueil, fonctionne hors ligne) et sur ordinateur.
 
@@ -20,7 +20,7 @@ Adresse : https://roly-12.github.io/nn-simulator/suivi/
 - **Dépenses et revenus** par catégorie, modifiables ; export Excel (CSV)
 - **Opérations automatiques** (salaire, loyer, abonnements…) ajoutées toutes seules à leur date
 - **Budgets mensuels** par catégorie, avec alerte à 80 % et en cas de dépassement
-- **Épargne par objectifs** : progression, montant à épargner chaque mois ; la somme « déjà épargnée » avant NN Suivi ne compte pas dans l'épargne du mois
+- **Épargne par objectifs** : progression, montant à épargner chaque mois ; la somme « déjà épargnée » avant N&N Suivi ne compte pas dans l'épargne du mois
 - **Investissements réguliers** à date fixe : retards signalés, **montant réellement versé** et date réelle au moment de cocher « Fait », **valeur actuelle** et gain ou perte, projection, rappels dans l'agenda (.ics)
 - **Tableau de bord** du mois et **graphique** sur 6 ou 12 mois (revenus, dépenses, épargne), avec tableau des chiffres
 - **Conseils personnalisés** et **astuces**
@@ -77,7 +77,7 @@ node --test
 | `assets/` | Logo N&N Groupe et icônes (onglet, écran d'accueil) |
 | `manifest.webmanifest` | Nom et icônes pour l'ajout à l'écran d'accueil |
 | `test/loan.test.js` | Tests des calculs |
-| `suivi/` | Application NN Suivi (voir plus haut) |
-| `test/suivi.test.js` | Tests de NN Suivi |
+| `suivi/` | Application N&N Suivi (voir plus haut) |
+| `test/suivi.test.js` | Tests de N&N Suivi |
 
 > Simulation indicative, sans valeur contractuelle.
