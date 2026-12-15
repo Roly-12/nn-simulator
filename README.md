@@ -11,19 +11,30 @@ Ce dépôt contient deux applications web indépendantes, qui partagent le logo 
 
 # NN Suivi
 
-Application de suivi budgétaire, en français et en FCFA, utilisable sur téléphone (ajout à l'écran d'accueil) et ordinateur.
+Application personnelle de suivi budgétaire, en français et en FCFA, utilisable sur téléphone (installable sur l'écran d'accueil, fonctionne hors ligne) et sur ordinateur.
 
-- **Jusqu'à 5 comptes** (pour vous et les personnes dont vous gérez le budget), chacun avec ses propres données ; changement de compte en haut de l'écran
-- **Dépenses et revenus** par catégorie, avec date et note ; liste par mois ; export Excel (CSV)
+Adresse : https://roly-12.github.io/nn-simulator/suivi/
+
+- **Jusqu'à 5 comptes** (pour vous et les personnes dont vous gérez le budget), chacun avec ses propres données, et une **vue d'ensemble** de tous les comptes
+- **Moyens de paiement** par compte (espèces, mobile money, banque…) avec leur solde, **transferts** (retrait, dépôt, avec frais) et correction du solde réel
+- **Dépenses et revenus** par catégorie, modifiables ; export Excel (CSV)
+- **Opérations automatiques** (salaire, loyer, abonnements…) ajoutées toutes seules à leur date
 - **Budgets mensuels** par catégorie, avec alerte à 80 % et en cas de dépassement
-- **Épargne par objectifs** (fonds d'urgence, rentrée, terrain, tontine…) : progression, montant à épargner chaque mois pour tenir la date limite, versements et retraits
-- **Investissements réguliers** à date fixe (chaque semaine, 2 semaines, mois, trimestre, semestre, année) : prochaines échéances, retards signalés, bouton « Fait », historique, projection de la valeur, et **rappels dans l'agenda** du téléphone (fichier .ics)
-- **Tableau de bord** du mois : reste disponible, taux d'épargne, dépenses par catégorie, prochains versements, objectifs
-- **Conseils personnalisés** (règle 50/30/20, épargne de précaution, budgets dépassés, hausses de dépenses, versements en retard) et **astuces**
-- **Sauvegarde / restauration** dans un fichier ; les données restent sur l'appareil (stockage du navigateur), rien n'est envoyé sur internet
+- **Épargne par objectifs** : progression, montant à épargner chaque mois ; la somme « déjà épargnée » avant NN Suivi ne compte pas dans l'épargne du mois
+- **Investissements réguliers** à date fixe : retards signalés, **montant réellement versé** et date réelle au moment de cocher « Fait », **valeur actuelle** et gain ou perte, projection, rappels dans l'agenda (.ics)
+- **Tableau de bord** du mois et **graphique** sur 6 ou 12 mois (revenus, dépenses, épargne), avec tableau des chiffres
+- **Conseils personnalisés** et **astuces**
+- **Code PIN** (4 à 6 chiffres) demandé à l'ouverture et après une minute en arrière-plan. Le code n'est pas stocké en clair, mais les données ne sont pas chiffrées.
+- **Sauvegarde / restauration** dans un fichier, avec rappel ; les données restent sur l'appareil, rien n'est envoyé sur internet
 
-Fichiers : `suivi/core.js` (calculs, fonctions pures testées dans `test/suivi.test.js`), `suivi/app.js` (interface),
-`suivi/index.html`, `suivi/style.css`, `suivi/manifest.webmanifest`.
+| Fichier | Rôle |
+|---|---|
+| `suivi/core.js` | Calculs (fonctions pures, testées dans `test/suivi.test.js`) |
+| `suivi/lock.js` | Code PIN (empreinte SHA-256) et écran de verrouillage |
+| `suivi/ui.js` | Outils d'affichage : fenêtres de saisie, graphique |
+| `suivi/app.js` | Interface |
+| `suivi/sw.js` | Fonctionnement hors ligne. **Changer `VERSION` (et les `?v=` de `index.html`) à chaque mise à jour** pour que les téléphones la reçoivent |
+| `suivi/index.html`, `suivi/style.css`, `suivi/manifest.webmanifest` | Page, mise en forme, installation |
 
 ---
 

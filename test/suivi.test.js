@@ -38,15 +38,15 @@ test('versements hebdomadaires, trimestriels et date de fin', () => {
 test('statut d\'un plan : retards, prochain versement, cumul investi', () => {
   const acc = S.createState('A').accounts[0];
   const plan = S.addPlan(acc, { name: 'Placement', amount: '25 000', frequency: 'mensuel', start: '2026-10-05' });
-  S.markPaid(plan, '2026-10-05', '2026-10-05');
+  S.recordPayment(plan, '2026-10-05', { paidOn: '2026-10-05' });
   const st = S.planStatus(plan, '2026-12-15');
   assert.deepStrictEqual(st.overdue, ['2026-11-05', '2026-12-05']);
   assert.strictEqual(st.next, '2027-01-05');
   assert.strictEqual(st.invested, 25000);
   assert.strictEqual(st.perYear, 300000);
-  // Cocher deux fois annule
-  S.markPaid(plan, '2026-11-05');
-  S.markPaid(plan, '2026-11-05');
+  // Enregistrer puis annuler
+  S.recordPayment(plan, '2026-11-05');
+  assert.ok(S.cancelPayment(plan, '2026-11-05'));
   assert.strictEqual(S.planStatus(plan, '2026-12-15').overdue.length, 2);
   const up = S.upcoming(acc, '2026-12-15', 30);
   assert.deepStrictEqual(up.map((u) => [u.date, u.overdue]), [['2026-11-05', true], ['2026-12-05', true], ['2027-01-05', false]]);
@@ -71,7 +71,7 @@ test('synthèse du mois : revenus, dépenses, épargne, budgets', () => {
   const g = S.addGoal(acc, { name: 'Rentrée', target: 500000, deadline: '2027-09-01' });
   S.addContribution(g, 40000, '2026-12-03');
   const p = S.addPlan(acc, { name: 'Bourse', amount: 20000, frequency: 'mensuel', start: '2026-12-05' });
-  S.markPaid(p, '2026-12-05', '2026-12-06');
+  S.recordPayment(p, '2026-12-05', { paidOn: '2026-12-06' });
 
   const s = S.monthSummary(acc, '2026-12');
   assert.strictEqual(s.income, 300000);
@@ -148,9 +148,170 @@ test('exports CSV et calendrier', () => {
   const acc = S.createState('A').accounts[0];
   S.addTransaction(acc, { type: 'depense', amount: 1500, category: 'Transport', date: '2026-12-01', note: '=taxi; aller' });
   const csv = S.toCSV(acc).split('\r\n');
-  assert.strictEqual(csv[1], '2026-12-01;Dépense;Transport;1500;"\'=taxi; aller"');
+  assert.strictEqual(csv[1], '2026-12-01;Dépense;Transport;1500;Espèces;"\'=taxi; aller"');
   S.addPlan(acc, { name: 'Épargne', amount: 10000, frequency: 'mensuel', start: '2026-12-20' });
   const ics = S.toICS(acc, '2026-12-15', 3);
   assert.strictEqual((ics.match(/BEGIN:VEVENT/g) || []).length, 3);
   assert.match(ics, /DTSTART;VALUE=DATE:20270220/);
+});
+
+// ---------- Version 2 ----------
+
+const W = (acc, i) => acc.wallets[i || 0].id;
+
+test('correction : « déjà épargné » ne compte pas dans l\'épargne du mois', () => {
+  const acc = S.createState('A').accounts[0];
+  S.addTransaction(acc, { type: 'revenu', amount: 200000, category: 'Salaire', date: '2026-12-01' });
+  const g = S.addGoal(acc, { name: 'Terrain', target: 2000000, initial: 500000 }, '2026-12-15');
+  S.addContribution(g, 30000, '2026-12-10', W(acc));
+  const s = S.monthSummary(acc, '2026-12');
+  assert.strictEqual(s.savedGoals, 30000);
+  assert.strictEqual(s.savingsRate, 15);
+  assert.strictEqual(S.goalProgress(g, '2026-12-15').saved, 530000);
+  assert.strictEqual(S.totals(acc).saved, 530000);
+  // le versement de 30 000 sort des espèces, pas les 500 000 d'avant
+  assert.strictEqual(S.walletBalances(acc)[0].balance, 170000);
+});
+
+test('correction : un versement en retard compte au mois où il est fait, avec le montant réel', () => {
+  const acc = S.createState('A').accounts[0];
+  const plan = S.addPlan(acc, { name: 'P', amount: 25000, frequency: 'mensuel', start: '2026-11-05' });
+  S.recordPayment(plan, '2026-11-05', { paidOn: '2026-12-14', amount: '20 000', walletId: W(acc, 1) });
+  assert.strictEqual(S.monthSummary(acc, '2026-11').invested, 0);
+  assert.strictEqual(S.monthSummary(acc, '2026-12').invested, 20000);
+  assert.strictEqual(S.walletBalances(acc)[1].balance, -20000);
+  // corriger le versement remplace, sans doublon
+  S.recordPayment(plan, '2026-11-05', { paidOn: '2026-12-14', amount: 25000 });
+  assert.strictEqual(plan.payments.length, 1);
+  assert.strictEqual(S.planStatus(plan, '2026-12-15').invested, 25000);
+  assert.throws(() => S.recordPayment(plan, '2026-12-05', { amount: 0 }), /supérieur/);
+});
+
+test('modification des saisies', () => {
+  const acc = S.createState('A').accounts[0];
+  const tx = S.addTransaction(acc, { type: 'depense', amount: 1000, category: 'Transport', date: '2026-12-01' });
+  S.updateTransaction(acc, tx.id, { type: 'revenu', amount: '5 000', category: 'Prime', date: '2026-12-02', note: 'x', walletId: W(acc, 1) });
+  assert.deepStrictEqual([tx.type, tx.amount, tx.category, tx.walletId], ['revenu', 5000, 'Prime', W(acc, 1)]);
+  assert.throws(() => S.updateTransaction(acc, tx.id, { type: 'revenu', amount: 0, category: 'Prime', date: '2026-12-02' }));
+  assert.strictEqual(tx.amount, 5000, 'une modification refusée ne change rien');
+
+  const g = S.addGoal(acc, { name: 'A', target: 100 });
+  S.updateGoal(acc, g.id, { name: 'B', target: 200, deadline: '2027-01-01' });
+  assert.deepStrictEqual([g.name, g.target, g.deadline], ['B', 200, '2027-01-01']);
+
+  const p = S.addPlan(acc, { name: 'P', amount: 100, frequency: 'mensuel', start: '2026-01-01' });
+  S.recordPayment(p, '2026-01-01');
+  S.updatePlan(acc, p.id, { name: 'Q', amount: 300, frequency: 'trimestriel', start: '2026-01-01' });
+  assert.deepStrictEqual([p.name, p.amount, p.frequency, p.payments.length], ['Q', 300, 'trimestriel', 1]);
+});
+
+test('opérations automatiques : créées à leur date, une seule fois', () => {
+  const acc = S.createState('A').accounts[0];
+  const rec = S.addRecurring(acc, { type: 'revenu', amount: 300000, category: 'Salaire', start: '2026-10-28', walletId: W(acc, 1) });
+  let created = S.applyRecurring(acc, '2026-12-15');
+  assert.deepStrictEqual(created.map((t) => t.date), ['2026-10-28', '2026-11-28']);
+  assert.strictEqual(created[0].recurringId, rec.id);
+  assert.strictEqual(S.applyRecurring(acc, '2026-12-15').length, 0, 'pas de doublon');
+  assert.strictEqual(S.recurringNext(rec), '2026-12-28');
+  // une opération supprimée n'est pas recréée
+  S.removeById(acc.transactions, created[1].id);
+  assert.strictEqual(S.applyRecurring(acc, '2026-12-20').length, 0);
+  // modification : seules les prochaines changent
+  S.updateRecurring(acc, rec.id, { type: 'revenu', amount: 350000, category: 'Salaire', start: '2026-10-28', walletId: W(acc, 1) });
+  created = S.applyRecurring(acc, '2027-01-31');
+  assert.deepStrictEqual(created.map((t) => [t.date, t.amount]), [['2026-12-28', 350000], ['2027-01-28', 350000]]);
+  assert.strictEqual(acc.transactions[0].amount, 300000);
+});
+
+test('opérations automatiques : date de fin et « répéter » depuis une opération', () => {
+  const acc = S.createState('A').accounts[0];
+  const tx = S.addTransaction(acc, { type: 'depense', amount: 80000, category: 'Logement', date: '2026-12-05' });
+  const rec = S.addRecurring(acc, { type: 'depense', amount: 80000, category: 'Logement', start: '2026-12-05', end: '2027-02-10' }, tx.date);
+  tx.recurringId = rec.id;
+  assert.deepStrictEqual(S.applyRecurring(acc, '2027-06-01').map((t) => t.date), ['2027-01-05', '2027-02-05']);
+  assert.strictEqual(S.recurringNext(rec), null);
+});
+
+test('moyens de paiement : soldes, transferts avec frais, correction du solde', () => {
+  const acc = S.createState('A').accounts[0];
+  const [cash, momo] = [W(acc, 0), W(acc, 1)];
+  const bank = S.addWallet(acc, { name: 'Banque', kind: 'banque', opening: 100000 }).id;
+  S.addTransaction(acc, { type: 'revenu', amount: 300000, category: 'Salaire', date: '2026-12-01', walletId: bank });
+  S.addTransaction(acc, { type: 'depense', amount: 15000, category: 'Transport', date: '2026-12-02', walletId: cash });
+  S.addTransfer(acc, { from: bank, to: momo, amount: 50000, date: '2026-12-03', fee: 500 });
+  const bal = Object.fromEntries(S.walletBalances(acc).map((w) => [w.wallet.id, w.balance]));
+  assert.strictEqual(bal[bank], 100000 + 300000 - 50000 - 500);
+  assert.strictEqual(bal[momo], 50000);
+  assert.strictEqual(bal[cash], -15000);
+  // les transferts ne sont ni des revenus ni des dépenses, les frais si
+  assert.strictEqual(S.monthSummary(acc, '2026-12').expense, 15500);
+  S.setWalletBalance(acc, cash, 20000);
+  assert.strictEqual(S.walletBalances(acc)[0].balance, 20000);
+  assert.throws(() => S.removeWallet(acc, bank), /utilisé/);
+  assert.throws(() => S.addTransfer(acc, { from: bank, to: bank, amount: 1, date: '2026-12-03' }), /différents/);
+  const unused = S.addWallet(acc, { name: 'Vide' });
+  S.removeWallet(acc, unused.id);
+  assert.strictEqual(acc.wallets.length, 3);
+});
+
+test('valeur actuelle des placements', () => {
+  const acc = S.createState('A').accounts[0];
+  const p = S.addPlan(acc, { name: 'BRVM', amount: 50000, frequency: 'mensuel', start: '2026-09-01' });
+  ['2026-09-01', '2026-10-01', '2026-11-01'].forEach((d) => S.recordPayment(p, d, { paidOn: d }));
+  assert.deepStrictEqual(S.currentValue(p), { invested: 150000, value: 150000, gain: 0, gainPct: 0, valuedOn: null });
+  S.addValuation(p, '2026-11-15', 162000);
+  S.recordPayment(p, '2026-12-01', { paidOn: '2026-12-01' });
+  const cv = S.currentValue(p);
+  assert.strictEqual(cv.invested, 200000);
+  assert.strictEqual(cv.value, 212000);
+  assert.strictEqual(cv.gain, 12000);
+  assert.strictEqual(cv.gainPct, 6);
+  assert.strictEqual(S.totals(acc).investValue, 212000);
+});
+
+test('historique mensuel et vue d\'ensemble des comptes', () => {
+  const st = S.createState('Moi');
+  const a = st.accounts[0];
+  const b = S.addAccount(st, 'Maman');
+  S.addTransaction(a, { type: 'revenu', amount: 100000, category: 'Salaire', date: '2026-12-01' });
+  S.addTransaction(a, { type: 'depense', amount: 40000, category: 'Alimentation', date: '2026-11-01' });
+  S.addTransaction(b, { type: 'depense', amount: 10000, category: 'Santé', date: '2026-12-03' });
+  const h = S.monthHistory(a, '2026-12', 3);
+  assert.deepStrictEqual(h.map((x) => [x.month, x.income, x.expense]), [['2026-10', 0, 0], ['2026-11', 0, 40000], ['2026-12', 100000, 0]]);
+  const o = S.overview(st, '2026-12', '2026-12-15');
+  assert.strictEqual(o.rows.length, 2);
+  assert.strictEqual(o.total.income, 100000);
+  assert.strictEqual(o.total.expense, 10000);
+  assert.strictEqual(o.total.cash, 100000 - 40000 - 10000);
+});
+
+test('migration d\'une sauvegarde de la première version', () => {
+  const old = { version: 1, activeId: 'a', accounts: [{ id: 'a', name: 'Moi',
+    transactions: [{ id: 't', type: 'depense', amount: 10, category: 'Autre', date: '2026-12-01' }],
+    goals: [{ id: 'g', name: 'G', target: 100, contributions: [{ id: 'c', amount: 5, date: '2026-12-01' }] }],
+    plans: [{ id: 'p', name: 'P', amount: 1, frequency: 'mensuel', start: '2026-01-01', payments: [{ due: '2026-01-01', paidOn: '2026-01-01', amount: 1 }] }] }] };
+  const st = S.normalizeState(old);
+  const a = st.accounts[0];
+  assert.strictEqual(st.version, 2);
+  assert.strictEqual(a.wallets.length, 2);
+  assert.strictEqual(a.transactions[0].walletId, a.wallets[0].id);
+  assert.strictEqual(a.plans[0].payments[0].walletId, a.wallets[0].id);
+  assert.deepStrictEqual(a.plans[0].valuations, []);
+  assert.deepStrictEqual([a.recurring, a.transfers], [[], []]);
+  assert.strictEqual(S.walletBalances(a)[0].balance, -16);
+});
+
+test('code PIN : empreinte SHA-256 correcte, code jamais stocké en clair', () => {
+  const L = require('../suivi/lock.js');
+  const crypto = require('node:crypto');
+  for (const s of ['', 'abc', 'é€ NN Suivi', 'x'.repeat(200)]) {
+    assert.strictEqual(L.sha256(s), crypto.createHash('sha256').update(s, 'utf8').digest('hex'));
+  }
+  const h = L.hashPin('1234', 'sel');
+  assert.strictEqual(h, L.hashPin('1234', 'sel'));
+  assert.notStrictEqual(h, L.hashPin('1235', 'sel'));
+  assert.notStrictEqual(h, L.hashPin('1234', 'autre'));
+  assert.ok(!h.includes('1234'));
+  assert.ok(L.validPin('0000') && L.validPin('123456'));
+  assert.ok(!L.validPin('123') && !L.validPin('1234567') && !L.validPin('12a4'));
 });

@@ -5,17 +5,25 @@
  *
  * Les dates sont manipulées sous forme de texte « AAAA-MM-JJ ».
  * Les montants sont en FCFA, entiers.
+ *
+ * Données d'un compte :
+ *   wallets       moyens de paiement (espèces, mobile money, banque…) avec solde de départ
+ *   transactions  revenus et dépenses, rattachés à un moyen de paiement
+ *   recurring     opérations automatiques (salaire, loyer…) qui créent les transactions à leur date
+ *   transfers     mouvements entre moyens de paiement (retrait, dépôt…)
+ *   goals         objectifs d'épargne et leurs versements
+ *   plans         investissements réguliers, versements effectués et valeurs actuelles
  */
 (function (root) {
   'use strict';
 
   var MAX_ACCOUNTS = 5;
-  var VERSION = 1;
+  var VERSION = 2;
 
   var EXPENSE_CATEGORIES = [
     'Alimentation', 'Logement', 'Transport', 'Factures (eau, électricité, internet)',
     'Communication', 'Santé', 'Éducation', 'Famille & dons', 'Habillement',
-    'Loisirs & sorties', 'Remboursement de dette', 'Autre'
+    'Loisirs & sorties', 'Remboursement de dette', 'Frais bancaires / mobile money', 'Autre'
   ];
   var INCOME_CATEGORIES = [
     'Salaire', 'Activité / commerce', 'Prime', 'Transfert reçu', 'Loyer perçu',
@@ -34,6 +42,13 @@
     trimestriel: { label: 'Chaque trimestre', months: 3 },
     semestriel: { label: 'Chaque semestre', months: 6 },
     annuel: { label: 'Chaque année', months: 12 }
+  };
+
+  var WALLET_KINDS = {
+    especes: 'Espèces',
+    mobile: 'Mobile money',
+    banque: 'Banque',
+    autre: 'Autre'
   };
 
   var ACCOUNT_COLORS = ['#1a7a52', '#0d2f57', '#b7791f', '#7b3fa0', '#c0392b'];
@@ -92,6 +107,9 @@
     return Math.max(1, months);
   }
 
+  function previousMonth(month) { return addMonths(month + '-01', -1).slice(0, 7); }
+  function nextMonth(month) { return addMonths(month + '-01', 1).slice(0, 7); }
+
   // ---------- Identifiants & montants ----------
 
   var counter = 0;
@@ -111,14 +129,48 @@
     return t;
   }
 
+  function findById(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function removeById(list, id) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { list.splice(i, 1); return true; }
+    }
+    return false;
+  }
+
+  function sortByDateDesc(list) {
+    return list.slice().sort(function (a, b) {
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+    });
+  }
+
+  /** Montant lisible avec espaces insécables (« 1 000 000 FCFA » ne se coupe pas en fin de ligne). */
+  function fmt(n) {
+    var r = Math.round(n);
+    return (r < 0 ? '-' : '') + String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0FCFA';
+  }
+
   // ---------- État & comptes ----------
+
+  function defaultWallets() {
+    return [
+      { id: uid(), name: 'Espèces', kind: 'especes', opening: 0 },
+      { id: uid(), name: 'Mobile money', kind: 'mobile', opening: 0 }
+    ];
+  }
 
   function newAccount(name, index) {
     return {
       id: uid(),
       name: String(name || '').trim() || 'Mon compte',
       color: ACCOUNT_COLORS[(index || 0) % ACCOUNT_COLORS.length],
+      wallets: defaultWallets(),
       transactions: [],
+      recurring: [],
+      transfers: [],
       budgets: {},
       goals: [],
       plans: []
@@ -130,25 +182,51 @@
     return { version: VERSION, activeId: acc.id, accounts: [acc] };
   }
 
-  /** Vérifie et complète un état chargé (sauvegarde, import). Renvoie null s'il est inutilisable. */
+  function arr(v) { return Object.prototype.toString.call(v) === '[object Array]' ? v : []; }
+
+  /** Vérifie, complète et met à jour un état chargé (sauvegarde, import, ancienne version). */
   function normalizeState(s) {
-    if (!s || typeof s !== 'object' || !s.accounts || !s.accounts.length) return null;
+    if (!s || typeof s !== 'object' || !arr(s.accounts).length) return null;
     var accounts = [];
     for (var i = 0; i < s.accounts.length && accounts.length < MAX_ACCOUNTS; i++) {
       var a = s.accounts[i];
       if (!a || typeof a !== 'object') continue;
+      var wallets = arr(a.wallets).filter(function (w) { return w && w.id; }).map(function (w) {
+        return { id: w.id, name: String(w.name || 'Moyen de paiement'), kind: WALLET_KINDS[w.kind] ? w.kind : 'autre', opening: toAmount(w.opening) || 0 };
+      });
+      if (!wallets.length) wallets = defaultWallets();
+      var ids = wallets.map(function (w) { return w.id; });
+      var fixWallet = function (o) { if (ids.indexOf(o.walletId) === -1) o.walletId = ids[0]; return o; };
+
       accounts.push({
         id: a.id || uid(),
         name: String(a.name || 'Compte ' + (accounts.length + 1)),
         color: a.color || ACCOUNT_COLORS[accounts.length % ACCOUNT_COLORS.length],
-        transactions: (a.transactions || []).filter(function (t) { return t && isValidISO(t.date) && t.amount > 0; }),
+        wallets: wallets,
+        transactions: arr(a.transactions).filter(function (t) {
+          return t && isValidISO(t.date) && t.amount > 0 && (t.type === 'revenu' || t.type === 'depense');
+        }).map(fixWallet),
+        recurring: arr(a.recurring).filter(function (r) {
+          return r && isValidISO(r.start) && FREQUENCIES[r.frequency] && r.amount > 0;
+        }).map(fixWallet),
+        transfers: arr(a.transfers).filter(function (t) {
+          return t && isValidISO(t.date) && t.amount > 0 && ids.indexOf(t.from) !== -1 && ids.indexOf(t.to) !== -1;
+        }),
         budgets: a.budgets && typeof a.budgets === 'object' ? a.budgets : {},
-        goals: (a.goals || []).filter(Boolean).map(function (g) {
-          g.contributions = (g.contributions || []).filter(function (c) { return c && c.amount; });
+        goals: arr(a.goals).filter(function (g) { return g && g.id; }).map(function (g) {
+          g.contributions = arr(g.contributions).filter(function (c) { return c && c.amount && isValidISO(c.date); })
+            .map(function (c) { return c.opening ? c : fixWallet(c); });
           return g;
         }),
-        plans: (a.plans || []).filter(function (p) { return p && isValidISO(p.start) && FREQUENCIES[p.frequency]; })
-          .map(function (p) { p.payments = p.payments || []; return p; })
+        plans: arr(a.plans).filter(function (p) { return p && isValidISO(p.start) && FREQUENCIES[p.frequency]; })
+          .map(function (p) {
+            p.payments = arr(p.payments).filter(function (x) { return x && isValidISO(x.due); }).map(function (x) {
+              if (!isValidISO(x.paidOn)) x.paidOn = x.due;
+              return fixWallet(x);
+            });
+            p.valuations = arr(p.valuations).filter(function (v) { return v && isValidISO(v.date) && v.value >= 0; });
+            return p;
+          })
       });
     }
     if (!accounts.length) return null;
@@ -158,10 +236,7 @@
   }
 
   function getAccount(state, id) {
-    for (var i = 0; i < state.accounts.length; i++) {
-      if (state.accounts[i].id === (id || state.activeId)) return state.accounts[i];
-    }
-    return state.accounts[0];
+    return findById(state.accounts, id || state.activeId) || state.accounts[0];
   }
 
   function addAccount(state, name) {
@@ -183,59 +258,233 @@
     if (state.activeId === id) state.activeId = state.accounts[0].id;
   }
 
+  // ---------- Moyens de paiement ----------
+
+  function checkWallet(account, id) {
+    if (!findById(account.wallets, id)) throw new Error('Choisissez un moyen de paiement.');
+    return id;
+  }
+
+  function addWallet(account, w) {
+    var name = String(w.name || '').trim();
+    if (!name) throw new Error('Donnez un nom au moyen de paiement (ex. : Orange Money).');
+    if (account.wallets.length >= 10) throw new Error('10 moyens de paiement au maximum par compte.');
+    var opening = w.opening === '' || w.opening === undefined ? 0 : toAmount(w.opening);
+    if (!isFinite(opening)) throw new Error('Le solde n\'est pas valide.');
+    var wallet = { id: uid(), name: name.slice(0, 40), kind: WALLET_KINDS[w.kind] ? w.kind : 'autre', opening: opening };
+    account.wallets.push(wallet);
+    return wallet;
+  }
+
+  function updateWallet(account, id, w) {
+    var wallet = findById(account.wallets, id);
+    if (!wallet) throw new Error('Moyen de paiement introuvable.');
+    var name = String(w.name || '').trim();
+    if (!name) throw new Error('Donnez un nom au moyen de paiement.');
+    wallet.name = name.slice(0, 40);
+    if (WALLET_KINDS[w.kind]) wallet.kind = w.kind;
+    return wallet;
+  }
+
+  function walletUsed(account, id) {
+    var used = account.transactions.some(function (t) { return t.walletId === id; }) ||
+      account.recurring.some(function (r) { return r.walletId === id; }) ||
+      account.transfers.some(function (t) { return t.from === id || t.to === id; });
+    account.goals.forEach(function (g) { if (g.contributions.some(function (c) { return c.walletId === id && !c.opening; })) used = true; });
+    account.plans.forEach(function (p) { if (p.payments.some(function (x) { return x.walletId === id; })) used = true; });
+    return used;
+  }
+
+  function removeWallet(account, id) {
+    if (account.wallets.length <= 1) throw new Error('Il faut garder au moins un moyen de paiement.');
+    if (walletUsed(account, id)) throw new Error('Ce moyen de paiement est utilisé par des opérations : il ne peut pas être supprimé. Vous pouvez le renommer.');
+    removeById(account.wallets, id);
+  }
+
+  /** Mouvements d'un moyen de paiement (hors solde de départ). */
+  function walletMovement(account, id) {
+    var m = 0;
+    account.transactions.forEach(function (t) {
+      if (t.walletId === id) m += t.type === 'revenu' ? t.amount : -t.amount;
+    });
+    account.transfers.forEach(function (t) {
+      if (t.from === id) m -= t.amount;
+      if (t.to === id) m += t.amount;
+    });
+    account.goals.forEach(function (g) {
+      g.contributions.forEach(function (c) { if (!c.opening && c.walletId === id) m -= c.amount; });
+    });
+    account.plans.forEach(function (p) {
+      p.payments.forEach(function (x) { if (x.walletId === id) m -= x.amount; });
+    });
+    return m;
+  }
+
+  function walletBalances(account) {
+    return account.wallets.map(function (w) {
+      return { wallet: w, balance: w.opening + walletMovement(account, w.id) };
+    });
+  }
+
+  /** Corrige le solde actuel d'un moyen de paiement (ajuste le solde de départ). */
+  function setWalletBalance(account, id, balance) {
+    var w = findById(account.wallets, id);
+    var b = toAmount(balance);
+    if (!w) throw new Error('Moyen de paiement introuvable.');
+    if (!isFinite(b)) throw new Error('Saisissez le solde réel.');
+    w.opening = b - walletMovement(account, id);
+    return w;
+  }
+
+  function addTransfer(account, t) {
+    var amount = toAmount(t.amount);
+    if (!(amount > 0)) throw new Error('Le montant doit être supérieur à 0 FCFA.');
+    checkWallet(account, t.from); checkWallet(account, t.to);
+    if (t.from === t.to) throw new Error('Choisissez deux moyens de paiement différents.');
+    if (!isValidISO(t.date)) throw new Error('La date n\'est pas valide.');
+    var tr = { id: uid(), from: t.from, to: t.to, amount: amount, date: t.date, note: String(t.note || '').trim() };
+    account.transfers.push(tr);
+    var fee = t.fee ? toAmount(t.fee) : 0;
+    if (fee > 0) {
+      addTransaction(account, { type: 'depense', amount: fee, category: 'Frais bancaires / mobile money',
+        date: t.date, note: 'Frais de transfert', walletId: t.from });
+    }
+    return tr;
+  }
+
   // ---------- Opérations (revenus / dépenses) ----------
 
-  function validateTransaction(t) {
-    if (t.type !== 'revenu' && t.type !== 'depense') return 'Choisissez « Dépense » ou « Revenu ».';
-    if (!(t.amount > 0)) return 'Le montant doit être supérieur à 0 FCFA.';
-    if (!isValidISO(t.date)) return 'La date n\'est pas valide.';
-    if (!t.category) return 'Choisissez une catégorie.';
-    return null;
+  function cleanTransaction(account, t) {
+    var tx = {
+      type: t.type, amount: toAmount(t.amount), category: t.category,
+      date: t.date, note: String(t.note || '').trim().slice(0, 120),
+      walletId: t.walletId || account.wallets[0].id
+    };
+    if (tx.type !== 'revenu' && tx.type !== 'depense') throw new Error('Choisissez « Dépense » ou « Revenu ».');
+    if (!(tx.amount > 0)) throw new Error('Le montant doit être supérieur à 0 FCFA.');
+    if (!isValidISO(tx.date)) throw new Error('La date n\'est pas valide.');
+    if (!tx.category) throw new Error('Choisissez une catégorie.');
+    checkWallet(account, tx.walletId);
+    return tx;
   }
 
   function addTransaction(account, t) {
-    var tx = {
-      id: uid(), type: t.type, amount: toAmount(t.amount), category: t.category,
-      date: t.date, note: String(t.note || '').trim()
-    };
-    var err = validateTransaction(tx);
-    if (err) throw new Error(err);
+    var tx = cleanTransaction(account, t);
+    tx.id = uid();
+    if (t.recurringId) tx.recurringId = t.recurringId;
     account.transactions.push(tx);
     return tx;
   }
 
-  function removeById(list, id) {
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === id) { list.splice(i, 1); return true; }
-    }
-    return false;
+  function updateTransaction(account, id, t) {
+    var tx = findById(account.transactions, id);
+    if (!tx) throw new Error('Opération introuvable.');
+    var clean = cleanTransaction(account, t);
+    Object.keys(clean).forEach(function (k) { tx[k] = clean[k]; });
+    return tx;
   }
 
-  function sortByDateDesc(list) {
-    return list.slice().sort(function (a, b) {
-      return a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+  // ---------- Opérations automatiques ----------
+
+  function cleanRecurring(account, r) {
+    var rec = {
+      type: r.type, amount: toAmount(r.amount), category: r.category, note: String(r.note || '').trim().slice(0, 120),
+      walletId: r.walletId || account.wallets[0].id, frequency: r.frequency || 'mensuel', start: r.start, end: r.end || ''
+    };
+    if (rec.type !== 'revenu' && rec.type !== 'depense') throw new Error('Choisissez « Dépense » ou « Revenu ».');
+    if (!(rec.amount > 0)) throw new Error('Le montant doit être supérieur à 0 FCFA.');
+    if (!rec.category) throw new Error('Choisissez une catégorie.');
+    if (!FREQUENCIES[rec.frequency]) throw new Error('Choisissez une fréquence.');
+    if (!isValidISO(rec.start)) throw new Error('La date de la première opération n\'est pas valide.');
+    if (rec.end && !isValidISO(rec.end)) throw new Error('La date de fin n\'est pas valide.');
+    if (rec.end && rec.end < rec.start) throw new Error('La date de fin doit être après la date de début.');
+    checkWallet(account, rec.walletId);
+    return rec;
+  }
+
+  /** Crée une opération automatique. `done` : date de la dernière opération déjà créée (facultatif). */
+  function addRecurring(account, r, done) {
+    var rec = cleanRecurring(account, r);
+    rec.id = uid();
+    rec.done = done || '';
+    account.recurring.push(rec);
+    return rec;
+  }
+
+  /** Modifie une opération automatique : seules les prochaines opérations changent. */
+  function updateRecurring(account, id, r) {
+    var rec = findById(account.recurring, id);
+    if (!rec) throw new Error('Opération automatique introuvable.');
+    var clean = cleanRecurring(account, r);
+    var startChanged = clean.start !== rec.start || clean.frequency !== rec.frequency;
+    Object.keys(clean).forEach(function (k) { rec[k] = clean[k]; });
+    // Nouvelle date de départ : on repart d'elle, sans recréer ce qui l'a précédée.
+    if (startChanged && rec.done && rec.start > rec.done) rec.done = '';
+    return rec;
+  }
+
+  function recurringNext(rec, today) {
+    var from = rec.done ? addDays(rec.done, 1) : rec.start;
+    var next = schedule(rec, from, null, 1);
+    return next.length ? next[0] : null;
+  }
+
+  /** Crée les opérations automatiques arrivées à échéance (jusqu'à `today` inclus). Renvoie celles créées. */
+  function applyRecurring(account, today) {
+    var created = [];
+    account.recurring.forEach(function (rec) {
+      var from = rec.done ? addDays(rec.done, 1) : rec.start;
+      schedule(rec, from, today, 400).forEach(function (d) {
+        created.push(addTransaction(account, {
+          type: rec.type, amount: rec.amount, category: rec.category, date: d,
+          note: rec.note, walletId: rec.walletId, recurringId: rec.id
+        }));
+        rec.done = d;
+      });
     });
+    return created;
   }
 
   // ---------- Épargne (objectifs) ----------
 
-  function addGoal(account, g) {
-    var goal = {
-      id: uid(), name: String(g.name || '').trim(), target: toAmount(g.target),
-      deadline: g.deadline || '', contributions: []
-    };
+  function cleanGoal(g) {
+    var goal = { name: String(g.name || '').trim().slice(0, 60), target: toAmount(g.target), deadline: g.deadline || '' };
     if (!goal.name) throw new Error('Donnez un nom à l\'objectif.');
     if (!(goal.target > 0)) throw new Error('Le montant visé doit être supérieur à 0 FCFA.');
     if (goal.deadline && !isValidISO(goal.deadline)) throw new Error('La date limite n\'est pas valide.');
+    return goal;
+  }
+
+  /**
+   * Crée un objectif. `g.initial` : somme déjà épargnée avant d'utiliser NN Suivi.
+   * Elle compte dans la progression, mais pas dans l'épargne du mois ni dans les moyens de paiement.
+   */
+  function addGoal(account, g, today) {
+    var goal = cleanGoal(g);
+    goal.id = uid();
+    goal.contributions = [];
+    var initial = g.initial === '' || g.initial === undefined ? 0 : toAmount(g.initial);
+    if (initial < 0 || !isFinite(initial)) throw new Error('Le montant déjà épargné n\'est pas valide.');
+    if (initial > 0) goal.contributions.push({ id: uid(), amount: initial, date: today || toISO(new Date()), opening: true });
     account.goals.push(goal);
     return goal;
   }
 
-  function addContribution(goal, amount, date) {
+  function updateGoal(account, id, g) {
+    var goal = findById(account.goals, id);
+    if (!goal) throw new Error('Objectif introuvable.');
+    var clean = cleanGoal(g);
+    goal.name = clean.name; goal.target = clean.target; goal.deadline = clean.deadline;
+    return goal;
+  }
+
+  /** Versement (montant positif) ou retrait (négatif) sur un objectif, depuis / vers un moyen de paiement. */
+  function addContribution(goal, amount, date, walletId) {
     var a = toAmount(amount);
     if (!a || !isFinite(a)) throw new Error('Saisissez un montant.');
     if (!isValidISO(date)) throw new Error('La date n\'est pas valide.');
     var c = { id: uid(), amount: a, date: date };
+    if (walletId) c.walletId = walletId;
     goal.contributions.push(c);
     return c;
   }
@@ -243,7 +492,7 @@
   function goalProgress(goal, today) {
     var saved = sum(goal.contributions, function (c) { return c.amount; });
     var remaining = Math.max(0, goal.target - saved);
-    var pct = goal.target > 0 ? Math.min(100, Math.round((saved / goal.target) * 100)) : 0;
+    var pct = goal.target > 0 ? Math.max(0, Math.min(100, Math.round((saved / goal.target) * 100))) : 0;
     var res = { saved: saved, remaining: remaining, pct: pct, done: remaining === 0,
       monthsLeft: null, perMonth: null, late: false };
     if (goal.deadline) {
@@ -259,25 +508,35 @@
 
   // ---------- Investissements réguliers ----------
 
-  function validatePlan(p) {
-    if (!String(p.name || '').trim()) return 'Donnez un nom au placement.';
-    if (!(toAmount(p.amount) > 0)) return 'Le montant doit être supérieur à 0 FCFA.';
-    if (!FREQUENCIES[p.frequency]) return 'Choisissez une fréquence.';
-    if (!isValidISO(p.start)) return 'La date du premier versement n\'est pas valide.';
-    if (p.end && !isValidISO(p.end)) return 'La date de fin n\'est pas valide.';
-    if (p.end && p.end < p.start) return 'La date de fin doit être après la date de début.';
-    return null;
+  function cleanPlan(p) {
+    var plan = {
+      name: String(p.name || '').trim().slice(0, 60), amount: toAmount(p.amount), frequency: p.frequency,
+      start: p.start, end: p.end || '', note: String(p.note || '').trim().slice(0, 120)
+    };
+    if (!plan.name) throw new Error('Donnez un nom au placement.');
+    if (!(plan.amount > 0)) throw new Error('Le montant doit être supérieur à 0 FCFA.');
+    if (!FREQUENCIES[plan.frequency]) throw new Error('Choisissez une fréquence.');
+    if (!isValidISO(plan.start)) throw new Error('La date du premier versement n\'est pas valide.');
+    if (plan.end && !isValidISO(plan.end)) throw new Error('La date de fin n\'est pas valide.');
+    if (plan.end && plan.end < plan.start) throw new Error('La date de fin doit être après la date de début.');
+    return plan;
   }
 
   function addPlan(account, p) {
-    var err = validatePlan(p);
-    if (err) throw new Error(err);
-    var plan = {
-      id: uid(), name: String(p.name).trim(), amount: toAmount(p.amount),
-      frequency: p.frequency, start: p.start, end: p.end || '',
-      note: String(p.note || '').trim(), payments: []
-    };
+    var plan = cleanPlan(p);
+    plan.id = uid();
+    plan.payments = [];
+    plan.valuations = [];
     account.plans.push(plan);
+    return plan;
+  }
+
+  /** Modifie un placement. Les versements déjà faits restent dans l'historique. */
+  function updatePlan(account, id, p) {
+    var plan = findById(account.plans, id);
+    if (!plan) throw new Error('Placement introuvable.');
+    var clean = cleanPlan(p);
+    Object.keys(clean).forEach(function (k) { plan[k] = clean[k]; });
     return plan;
   }
 
@@ -303,16 +562,57 @@
     return null;
   }
 
-  /** Enregistre (ou annule) le versement prévu à la date `dueDate`. */
-  function markPaid(plan, dueDate, paidOn, amount) {
-    var existing = findPayment(plan, dueDate);
-    if (existing) {
-      plan.payments.splice(plan.payments.indexOf(existing), 1);
-      return null;
+  /**
+   * Enregistre le versement de l'échéance `due` : montant réellement versé, date réelle,
+   * moyen de paiement. Remplace un versement déjà enregistré pour cette échéance.
+   */
+  function recordPayment(plan, due, p) {
+    p = p || {};
+    var amount = p.amount === undefined || p.amount === '' ? plan.amount : toAmount(p.amount);
+    if (!(amount > 0)) throw new Error('Le montant versé doit être supérieur à 0 FCFA.');
+    var paidOn = p.paidOn || due;
+    if (!isValidISO(paidOn)) throw new Error('La date du versement n\'est pas valide.');
+    var pay = findPayment(plan, due);
+    if (!pay) { pay = { due: due }; plan.payments.push(pay); }
+    pay.paidOn = paidOn; pay.amount = amount;
+    if (p.walletId) pay.walletId = p.walletId;
+    return pay;
+  }
+
+  function cancelPayment(plan, due) {
+    var pay = findPayment(plan, due);
+    if (pay) plan.payments.splice(plan.payments.indexOf(pay), 1);
+    return !!pay;
+  }
+
+  /** Valeur actuelle relevée (relevé de compte, cours…) à une date. */
+  function addValuation(plan, date, value) {
+    var v = toAmount(value);
+    if (!(v >= 0) || !isFinite(v)) throw new Error('Saisissez la valeur actuelle du placement.');
+    if (!isValidISO(date)) throw new Error('La date n\'est pas valide.');
+    var val = { id: uid(), date: date, value: v };
+    plan.valuations.push(val);
+    return val;
+  }
+
+  /**
+   * Valeur d'un placement : dernière valeur relevée + versements faits après ce relevé.
+   * Sans relevé, la valeur est égale aux sommes versées.
+   */
+  function currentValue(plan) {
+    var invested = sum(plan.payments, function (p) { return p.amount; });
+    var vals = plan.valuations.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    var last = vals.length ? vals[vals.length - 1] : null;
+    var value = invested;
+    if (last) {
+      value = last.value + sum(plan.payments, function (p) { return p.paidOn > last.date ? p.amount : 0; });
     }
-    var p = { due: dueDate, paidOn: paidOn || dueDate, amount: amount ? toAmount(amount) : plan.amount };
-    plan.payments.push(p);
-    return p;
+    var gain = value - invested;
+    return {
+      invested: invested, value: value, gain: gain,
+      gainPct: invested > 0 ? Math.round((gain / invested) * 1000) / 10 : 0,
+      valuedOn: last ? last.date : null
+    };
   }
 
   function planStatus(plan, today) {
@@ -321,12 +621,12 @@
     var next = null;
     var future = schedule(plan, addDays(today, 1), null, 1);
     if (future.length) next = future[0];
-    var invested = sum(plan.payments, function (p) { return p.amount; });
+    var cv = currentValue(plan);
     var ended = !next && plan.end && plan.end < today;
     return {
       dueCount: past.length, paidCount: plan.payments.length, overdue: overdue,
-      next: next, invested: invested, ended: !!ended,
-      perYear: annualAmount(plan)
+      next: next, invested: cv.invested, value: cv.value, gain: cv.gain, gainPct: cv.gainPct, valuedOn: cv.valuedOn,
+      ended: !!ended, perYear: annualAmount(plan)
     };
   }
 
@@ -362,17 +662,19 @@
     return { paid: plan.amount * n, value: Math.round(value), gain: Math.round(value - plan.amount * n) };
   }
 
-  // ---------- Synthèse mensuelle ----------
+  // ---------- Synthèses ----------
 
   function monthSummary(account, month) {
     var tx = account.transactions.filter(function (t) { return monthKey(t.date) === month; });
     var income = sum(tx, function (t) { return t.type === 'revenu' ? t.amount : 0; });
     var expense = sum(tx, function (t) { return t.type === 'depense' ? t.amount : 0; });
 
+    // Les sommes « déjà épargnées » avant NN Suivi (opening) ne comptent pas comme épargne du mois.
     var savedGoals = 0;
     account.goals.forEach(function (g) {
-      g.contributions.forEach(function (c) { if (monthKey(c.date) === month) savedGoals += c.amount; });
+      g.contributions.forEach(function (c) { if (!c.opening && monthKey(c.date) === month) savedGoals += c.amount; });
     });
+    // Les versements comptent au mois où ils ont réellement été faits.
     var invested = 0;
     account.plans.forEach(function (p) {
       p.payments.forEach(function (pay) { if (monthKey(pay.paidOn) === month) invested += pay.amount; });
@@ -400,25 +702,52 @@
     };
   }
 
-  function previousMonth(month) { return addMonths(month + '-01', -1).slice(0, 7); }
+  /** Synthèses des `n` mois se terminant par `endMonth` (du plus ancien au plus récent). */
+  function monthHistory(account, endMonth, n) {
+    var months = [];
+    var m = endMonth;
+    for (var i = 0; i < n; i++) { months.unshift(m); m = previousMonth(m); }
+    return months.map(function (mm) { return monthSummary(account, mm); });
+  }
 
   /** Moyenne des dépenses mensuelles sur les n mois précédant `month` (mois sans opération ignorés). */
   function averageExpense(account, month, n) {
-    var totals = [];
+    var totalsList = [];
     var m = month;
     for (var i = 0; i < n; i++) {
       m = previousMonth(m);
       var s = monthSummary(account, m);
-      if (s.count) totals.push(s.expense);
+      if (s.count) totalsList.push(s.expense);
     }
-    return totals.length ? Math.round(sum(totals) / totals.length) : 0;
+    return totalsList.length ? Math.round(sum(totalsList) / totalsList.length) : 0;
   }
 
   function totals(account) {
     var saved = 0;
     account.goals.forEach(function (g) { saved += sum(g.contributions, function (c) { return c.amount; }); });
-    var invested = sum(account.plans, function (p) { return sum(p.payments, function (x) { return x.amount; }); });
-    return { saved: saved, invested: invested, total: saved + invested };
+    var invested = 0, investValue = 0;
+    account.plans.forEach(function (p) { var cv = currentValue(p); invested += cv.invested; investValue += cv.value; });
+    var cash = sum(walletBalances(account), function (w) { return w.balance; });
+    return {
+      saved: saved, invested: invested, investValue: investValue, investGain: investValue - invested,
+      cash: cash, total: cash + saved + investValue
+    };
+  }
+
+  /** Vue d'ensemble de tous les comptes pour un mois donné, avec la ligne de total. */
+  function overview(state, month, today) {
+    var rows = state.accounts.map(function (a) {
+      var s = monthSummary(a, month);
+      var t = totals(a);
+      return {
+        account: a, income: s.income, expense: s.expense, saved: s.saved, rest: s.rest,
+        cash: t.cash, savedTotal: t.saved, investValue: t.investValue, total: t.total,
+        late: upcoming(a, today, 0).filter(function (u) { return u.overdue; }).length
+      };
+    });
+    var total = { income: 0, expense: 0, saved: 0, rest: 0, cash: 0, savedTotal: 0, investValue: 0, total: 0, late: 0 };
+    rows.forEach(function (r) { Object.keys(total).forEach(function (k) { total[k] += r[k]; }); });
+    return { rows: rows, total: total };
   }
 
   // ---------- Conseils ----------
@@ -428,23 +757,20 @@
     { t: 'La règle 50 / 30 / 20', d: 'Visez 50 % du revenu pour les besoins essentiels, 30 % pour les envies et au moins 20 % pour l\'épargne et l\'investissement.' },
     { t: 'Une épargne de précaution', d: 'Gardez l\'équivalent de 3 à 6 mois de dépenses sur un compte disponible à tout moment, pour faire face aux imprévus sans vous endetter.' },
     { t: 'Notez chaque dépense', d: 'Même les petites : transport, crédit téléphone, boissons… Ce sont elles qui, cumulées, font fondre le budget.' },
+    { t: 'Automatisez ce qui revient', d: 'Salaire, loyer, abonnements : enregistrez-les une fois en opération automatique, NN Suivi les ajoute chaque mois.' },
     { t: 'Investissez à date fixe', d: 'Un versement régulier, même modeste, vaut mieux qu\'un gros versement occasionnel. Choisissez une date juste après votre salaire.' },
     { t: 'Ne mettez pas tout au même endroit', d: 'Répartissez votre épargne entre plusieurs supports (épargne disponible, placement à terme, projet) pour limiter les risques.' },
+    { t: 'Surveillez les frais mobile money', d: 'Les frais de retrait et de transfert s\'additionnent vite. Notez-les lors des transferts pour savoir ce qu\'ils vous coûtent par mois.' },
     { t: 'La tontine, oui, mais avec méthode', d: 'Une tontine discipline l\'épargne. Notez chaque cotisation comme un versement d\'objectif et choisissez des membres de confiance.' },
     { t: 'Attendez 48 heures', d: 'Avant un achat important non prévu, attendez deux jours. Si l\'envie est passée, l\'argent reste dans votre poche.' },
     { t: 'Remboursez d\'abord les dettes chères', d: 'Un crédit à taux élevé coûte souvent plus que ce que rapporte un placement. Soldez-le en priorité.' },
     { t: 'Fixez des objectifs précis', d: '« Épargner » est vague ; « 500 000 FCFA pour la rentrée en septembre » se planifie. NN Suivi calcule le montant à mettre de côté chaque mois.' },
     { t: 'Prévoyez les dépenses annuelles', d: 'Rentrée scolaire, fêtes, assurances : divisez leur coût par 12 et épargnez-le chaque mois pour ne pas être surpris.' },
-    { t: 'Faites le point chaque mois', d: 'En fin de mois, comparez vos dépenses à vos budgets et ajustez le mois suivant. Cinq minutes suffisent.' },
+    { t: 'Faites le point chaque mois', d: 'En fin de mois, comparez vos dépenses à vos budgets, vérifiez vos soldes et ajustez le mois suivant. Cinq minutes suffisent.' },
+    { t: 'Relevez la valeur de vos placements', d: 'Une fois par mois ou par trimestre, notez la valeur affichée sur votre relevé : vous verrez si le placement rapporte vraiment.' },
     { t: 'Augmentez l\'épargne avec le revenu', d: 'À chaque hausse de salaire ou prime, augmentez votre versement régulier d\'au moins la moitié de la hausse.' },
     { t: 'Méfiez-vous des promesses de gains rapides', d: 'Un rendement très élevé « garanti » cache presque toujours un risque important, voire une arnaque. Renseignez-vous avant d\'investir.' }
   ];
-
-  /** Montant lisible avec espaces insécables (« 1 000 000 FCFA » ne se coupe pas en fin de ligne). */
-  function fmt(n) {
-    var r = Math.round(n);
-    return (r < 0 ? '-' : '') + String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0FCFA';
-  }
 
   /** Conseils personnalisés selon les données du compte. level : alerte | attention | bravo | info */
   function advice(account, today) {
@@ -492,6 +818,12 @@
       });
     }
 
+    walletBalances(account).forEach(function (w) {
+      if (w.balance < 0) {
+        out.push({ level: 'attention', text: 'Le solde « ' + w.wallet.name + ' » est négatif (' + fmt(w.balance) + '). Une opération a peut-être été notée sur le mauvais moyen de paiement, ou le solde est à corriger dans « Comptes ».' });
+      }
+    });
+
     var late = upcoming(account, today, 0).filter(function (u) { return u.overdue; });
     if (late.length) {
       out.push({ level: 'alerte', text: late.length === 1
@@ -501,6 +833,14 @@
     if (!account.plans.length) {
       out.push({ level: 'info', text: 'Vous n\'avez pas encore de placement régulier. Programmez un versement à date fixe, juste après votre revenu.' });
     }
+    account.plans.forEach(function (p) {
+      var cv = currentValue(p);
+      if (cv.valuedOn && cv.gain < 0) {
+        out.push({ level: 'attention', text: '« ' + p.name + ' » vaut ' + fmt(cv.value) + ' pour ' + fmt(cv.invested) + ' versés (' + cv.gainPct + ' %). Vérifiez si ce placement vous convient toujours.' });
+      } else if (p.payments.length >= 3 && (!cv.valuedOn || daysBetween(cv.valuedOn, today) > 120)) {
+        out.push({ level: 'info', text: 'Pensez à relever la valeur actuelle de « ' + p.name + ' » pour suivre ce qu\'il rapporte.' });
+      }
+    });
 
     var avg = averageExpense(account, month, 3) || s.expense;
     if (avg > 0) {
@@ -530,9 +870,10 @@
 
   /** Opérations au format CSV (séparateur « ; », lisible par Excel en français). */
   function toCSV(account) {
-    var rows = [['Date', 'Type', 'Catégorie', 'Montant (FCFA)', 'Note']];
+    var rows = [['Date', 'Type', 'Catégorie', 'Montant (FCFA)', 'Moyen de paiement', 'Note']];
     sortByDateDesc(account.transactions).forEach(function (t) {
-      rows.push([t.date, t.type === 'revenu' ? 'Revenu' : 'Dépense', t.category, t.amount, t.note]);
+      var w = findById(account.wallets, t.walletId);
+      rows.push([t.date, t.type === 'revenu' ? 'Revenu' : 'Dépense', t.category, t.amount, w ? w.name : '', t.note]);
     });
     return rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n');
   }
@@ -548,7 +889,7 @@
         var day = d.replace(/-/g, '');
         lines.push('BEGIN:VEVENT', 'UID:' + plan.id + '-' + day + '@nn-suivi', 'DTSTAMP:' + stamp,
           'DTSTART;VALUE=DATE:' + day, 'DTEND;VALUE=DATE:' + addDays(d, 1).replace(/-/g, ''),
-          'SUMMARY:' + icsText('Investir ' + fmt(plan.amount) + ' — ' + plan.name),
+          'SUMMARY:' + icsText('Investir ' + fmt(plan.amount).replace(/\u00a0/g, ' ') + ' — ' + plan.name),
           'DESCRIPTION:' + icsText('Versement prévu dans NN Suivi (' + account.name + '). Pensez à le cocher une fois fait.'),
           'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText('Investir — ' + plan.name), 'TRIGGER:PT8H', 'END:VALARM',
           'END:VEVENT');
@@ -559,19 +900,23 @@
   }
 
   var api = {
-    VERSION: VERSION, MAX_ACCOUNTS: MAX_ACCOUNTS, FREQUENCIES: FREQUENCIES,
+    VERSION: VERSION, MAX_ACCOUNTS: MAX_ACCOUNTS, FREQUENCIES: FREQUENCIES, WALLET_KINDS: WALLET_KINDS,
     EXPENSE_CATEGORIES: EXPENSE_CATEGORIES, INCOME_CATEGORIES: INCOME_CATEGORIES, NEEDS: NEEDS, TIPS: TIPS,
     toISO: toISO, parseISO: parseISO, isValidISO: isValidISO, addMonths: addMonths, addDays: addDays,
-    daysBetween: daysBetween, monthKey: monthKey, monthsUntil: monthsUntil, previousMonth: previousMonth,
-    uid: uid, toAmount: toAmount, fmt: fmt,
+    daysBetween: daysBetween, monthKey: monthKey, monthsUntil: monthsUntil, previousMonth: previousMonth, nextMonth: nextMonth,
+    uid: uid, toAmount: toAmount, fmt: fmt, findById: findById, removeById: removeById, sortByDateDesc: sortByDateDesc,
     createState: createState, normalizeState: normalizeState, getAccount: getAccount,
     addAccount: addAccount, removeAccount: removeAccount,
-    addTransaction: addTransaction, removeById: removeById, sortByDateDesc: sortByDateDesc,
-    addGoal: addGoal, addContribution: addContribution, goalProgress: goalProgress,
-    validatePlan: validatePlan, addPlan: addPlan, schedule: schedule, findPayment: findPayment, markPaid: markPaid,
+    addWallet: addWallet, updateWallet: updateWallet, removeWallet: removeWallet, walletUsed: walletUsed,
+    walletBalances: walletBalances, setWalletBalance: setWalletBalance, addTransfer: addTransfer,
+    addTransaction: addTransaction, updateTransaction: updateTransaction,
+    addRecurring: addRecurring, updateRecurring: updateRecurring, recurringNext: recurringNext, applyRecurring: applyRecurring,
+    addGoal: addGoal, updateGoal: updateGoal, addContribution: addContribution, goalProgress: goalProgress,
+    addPlan: addPlan, updatePlan: updatePlan, schedule: schedule, findPayment: findPayment,
+    recordPayment: recordPayment, cancelPayment: cancelPayment, addValuation: addValuation, currentValue: currentValue,
     planStatus: planStatus, annualAmount: annualAmount, upcoming: upcoming, projectPlan: projectPlan,
-    monthSummary: monthSummary, averageExpense: averageExpense, totals: totals, advice: advice,
-    toCSV: toCSV, toICS: toICS
+    monthSummary: monthSummary, monthHistory: monthHistory, averageExpense: averageExpense, totals: totals,
+    overview: overview, advice: advice, toCSV: toCSV, toICS: toICS
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

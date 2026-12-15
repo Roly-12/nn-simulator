@@ -3,50 +3,24 @@
 (function () {
   'use strict';
 
-  var S = window.Suivi;
+  var S = window.Suivi, L = window.SuiviLock, U = window.UI;
+  var $ = U.$, qsa = U.qsa, h = U.h, clear = U.clear, today = U.today,
+    monthLabel = U.monthLabel, shortDate = U.shortDate, openForm = U.openForm;
+  var fmt = S.fmt;
+
   var STORAGE_KEY = 'nn-suivi-v1';
-  var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août',
-    'septembre', 'octobre', 'novembre', 'décembre'];
-  var MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  var BACKUP_KEY = 'nn-suivi-last-backup';
   var ICONS = {
     'Alimentation': '🛒', 'Logement': '🏠', 'Transport': '🚕', 'Factures (eau, électricité, internet)': '💡',
     'Communication': '📱', 'Santé': '💊', 'Éducation': '🎓', 'Famille & dons': '🤝', 'Habillement': '👕',
-    'Loisirs & sorties': '🎉', 'Remboursement de dette': '💳', 'Salaire': '💼', 'Activité / commerce': '🏪',
-    'Prime': '⭐', 'Transfert reçu': '📩', 'Loyer perçu': '🔑', 'Gain d\'investissement': '📈', 'Autre': '•'
+    'Loisirs & sorties': '🎉', 'Remboursement de dette': '💳', 'Frais bancaires / mobile money': '🏦',
+    'Salaire': '💼', 'Activité / commerce': '🏪', 'Prime': '⭐', 'Transfert reçu': '📩', 'Loyer perçu': '🔑',
+    'Gain d\'investissement': '📈', 'Autre': '•'
   };
+  var WALLET_ICONS = { especes: '💵', mobile: '📱', banque: '🏦', autre: '👛' };
   var GOAL_IDEAS = ['Épargne de précaution', 'Rentrée scolaire', 'Fêtes de fin d\'année', 'Terrain / maison', 'Tontine', 'Projet commercial'];
 
-  function $(id) { return document.getElementById(id); }
-  function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
-  var fmt = S.fmt;
-
-  /** Création d'élément : h('div', { className: 'x', onclick: fn }, [enfants ou texte]) */
-  function h(tag, attrs, children) {
-    var el = document.createElement(tag);
-    if (attrs) {
-      Object.keys(attrs).forEach(function (k) {
-        var v = attrs[k];
-        if (v === null || v === undefined || v === false) return;
-        if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
-        else if (k === 'className' || k === 'textContent' || k === 'value') el[k] = v;
-        else el.setAttribute(k, v === true ? '' : v);
-      });
-    }
-    (children === undefined ? [] : [].concat(children)).forEach(function (c) {
-      if (c === null || c === undefined || c === false) return;
-      el.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
-    });
-    return el;
-  }
-  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
-
-  function today() { return S.toISO(new Date()); }
-  function monthLabel(m) { var p = m.split('-'); return MOIS[Number(p[1]) - 1] + ' ' + p[0]; }
-  function shortDate(iso) { var p = iso.split('-'); return Number(p[2]) + ' ' + MOIS_COURT[Number(p[1]) - 1] + ' ' + p[0]; }
-  function datePill(iso, late) {
-    var p = iso.split('-');
-    return h('span', { className: 'date-pill' + (late ? ' late' : '') }, [h('b', null, String(Number(p[2]))), MOIS_COURT[Number(p[1]) - 1]]);
-  }
+  function icon(c) { return ICONS[c] || '•'; }
   function relDays(iso) {
     var n = S.daysBetween(today(), iso);
     if (n === 0) return 'aujourd\'hui';
@@ -54,6 +28,13 @@
     if (n === -1) return 'hier';
     return n > 0 ? 'dans ' + n + ' jours' : 'il y a ' + (-n) + ' jours';
   }
+  function datePill(iso, late) {
+    var p = iso.split('-');
+    var mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    return h('span', { className: 'date-pill' + (late ? ' late' : '') }, [h('b', null, String(Number(p[2]))), mois[Number(p[1]) - 1]]);
+  }
+  function plural(n, word) { return n + ' ' + word + (n > 1 ? 's' : ''); }
+  function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'compte'; }
 
   // ---------- Stockage ----------
 
@@ -70,9 +51,11 @@
     catch (e) { storageOk = false; }
     $('storage-warning').hidden = storageOk;
   }
+  function getLS(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function setLS(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* rien */ } }
 
   var state = load();
-  var ui = { view: 'accueil', month: S.monthKey(today()), txType: 'depense' };
+  var ui = { view: 'accueil', month: S.monthKey(today()), txType: 'depense', range: 6 };
   function acc() { return S.getAccount(state); }
 
   var flashTimer = null;
@@ -80,28 +63,49 @@
     var el = $('flash');
     el.textContent = msg; el.hidden = false;
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () { el.hidden = true; }, 2600);
+    flashTimer = setTimeout(function () { el.hidden = true; }, 2800);
   }
-
   function formError(form, msg) {
     var el = form.querySelector('.error');
     if (!el) return;
     el.textContent = msg || ''; el.hidden = !msg;
   }
-
-  function download(name, text, type) {
-    var blob = new Blob([text], { type: type });
-    if (window.navigator && window.navigator.msSaveBlob) { window.navigator.msSaveBlob(blob, name); return; }
-    var url = URL.createObjectURL(blob);
-    var a = h('a', { href: url, download: name });
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  /** Exécute une modification, enregistre et rafraîchit ; affiche l'erreur éventuelle. */
+  function commit(fn, msg) {
+    fn(); save(); render();
+    if (msg) flash(msg);
   }
-  function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'compte'; }
+
+  /** Crée les opérations automatiques arrivées à échéance, sur tous les comptes. */
+  function runRecurring() {
+    var t = today(), created = 0;
+    state.accounts.forEach(function (a) { created += S.applyRecurring(a, t).length; });
+    if (created) { save(); flash(plural(created, 'opération automatique') + ' ajoutée' + (created > 1 ? 's' : '') + '.'); }
+    return created;
+  }
+
+  // ---------- Listes d'options ----------
+
+  function walletOptions(a) {
+    return a.wallets.map(function (w) { return { value: w.id, label: (WALLET_ICONS[w.kind] || '') + ' ' + w.name }; });
+  }
+  function walletName(a, id) { var w = S.findById(a.wallets, id); return w ? w.name : '—'; }
+  function categoryOptions(type) {
+    return (type === 'revenu' ? S.INCOME_CATEGORIES : S.EXPENSE_CATEGORIES).map(function (c) { return { value: c, label: icon(c) + ' ' + c }; });
+  }
+  function freqOptions() {
+    return Object.keys(S.FREQUENCIES).map(function (k) { return { value: k, label: S.FREQUENCIES[k].label }; });
+  }
+  var TYPE_OPTIONS = [{ value: 'depense', label: 'Dépense' }, { value: 'revenu', label: 'Revenu' }];
+  function fillSelect(sel, options, value) {
+    clear(sel);
+    options.forEach(function (o) { sel.appendChild(h('option', { value: o.value }, o.label)); });
+    if (value !== undefined && value !== null) sel.value = value;
+  }
 
   // ---------- Navigation ----------
 
-  function show(view) {
+  function show(view, anchor) {
     ui.view = view;
     qsa('.view').forEach(function (v) { v.hidden = v.id !== 'view-' + view; });
     qsa('.tab').forEach(function (t) {
@@ -112,11 +116,15 @@
       window.history.replaceState(null, '', '#' + view);
     }
     render();
-    window.scrollTo(0, 0);
+    var target = anchor && $(anchor);
+    if (target && target.scrollIntoView) target.scrollIntoView();
+    else window.scrollTo(0, 0);
   }
 
   qsa('.tab').forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-view')); }); });
-  qsa('[data-goto]').forEach(function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-goto')); }); });
+  qsa('[data-goto]').forEach(function (b) {
+    b.addEventListener('click', function () { show(b.getAttribute('data-goto'), b.getAttribute('data-anchor')); });
+  });
   qsa('[data-month-step]').forEach(function (b) {
     b.addEventListener('click', function () {
       ui.month = S.addMonths(ui.month + '-01', Number(b.getAttribute('data-month-step'))).slice(0, 7);
@@ -130,10 +138,26 @@
       $('tx-amount').focus();
     });
   });
+  qsa('[data-range]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      ui.range = Number(b.getAttribute('data-range'));
+      qsa('[data-range]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      renderDashboard();
+    });
+  });
 
   $('account-select').addEventListener('change', function () {
     state.activeId = this.value; save(); render();
     flash('Compte affiché : ' + acc().name);
+  });
+  $('modal-close').addEventListener('click', U.closeModal);
+  $('modal').addEventListener('click', function (e) { if (e.target === this) U.closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && U.isModalOpen()) U.closeModal(); });
+
+  var resizeTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { if (ui.view === 'accueil') renderChartOnly(); }, 150);
   });
 
   // ---------- Rendu ----------
@@ -150,14 +174,34 @@
 
   function renderHeader() {
     var sel = clear($('account-select'));
-    state.accounts.forEach(function (a) {
-      sel.appendChild(h('option', { value: a.id }, a.name));
-    });
+    state.accounts.forEach(function (a) { sel.appendChild(h('option', { value: a.id }, a.name)); });
     sel.value = state.activeId;
     $('account-dot').style.background = acc().color;
     var late = S.upcoming(acc(), today(), 0).filter(function (u) { return u.overdue; }).length;
     $('badge-late').hidden = !late;
     $('badge-late').textContent = late;
+    $('lock-btn').hidden = !L.isEnabled();
+    renderBackupReminder();
+  }
+
+  function renderBackupReminder() {
+    var box = $('backup-reminder');
+    var count = 0;
+    state.accounts.forEach(function (a) { count += a.transactions.length; });
+    var last = getLS(BACKUP_KEY);
+    var days = last && S.isValidISO(last) ? S.daysBetween(last, today()) : null;
+    if (count < 10 || (days !== null && days < 30)) { box.hidden = true; return; }
+    clear(box).appendChild(document.createTextNode(days === null
+      ? 'Vous n\'avez encore jamais sauvegardé vos données. '
+      : 'Dernière sauvegarde il y a ' + days + ' jours. '));
+    box.appendChild(h('button', { type: 'button', className: 'link-btn inline', onclick: function () { show('comptes'); exportBackup(); } }, 'Sauvegarder maintenant'));
+    box.hidden = false;
+  }
+
+  function renderChartOnly() {
+    var data = S.monthHistory(acc(), S.monthKey(today()), ui.range);
+    U.renderChart($('chart'), $('chart-tip'), data, ui.month);
+    U.renderChartTable($('chart-table'), data);
   }
 
   function renderDashboard() {
@@ -172,6 +216,32 @@
     $('dash-rate').textContent = s.income ? s.savingsRate + ' %' : '—';
     $('dash-rate').className = s.income ? (s.savingsRate >= 20 ? 'good' : s.savingsRate < 10 ? 'bad' : '') : '';
 
+    // Moyens de paiement
+    var wl = clear($('dash-wallets'));
+    var balances = S.walletBalances(a);
+    balances.forEach(function (b) {
+      wl.appendChild(h('li', null, [
+        h('span', { className: 'cat-icon', 'aria-hidden': 'true' }, WALLET_ICONS[b.wallet.kind] || '👛'),
+        h('div', { className: 'li-main' }, h('div', { className: 'li-title' }, b.wallet.name)),
+        h('span', { className: 'amount' + (b.balance < 0 ? ' neg' : '') }, fmt(b.balance))
+      ]));
+    });
+    var cash = 0; balances.forEach(function (b) { cash += b.balance; });
+    wl.appendChild(h('li', { className: 'li-total' }, [h('div', { className: 'li-main' }, 'Total disponible'), h('span', { className: 'amount' }, fmt(cash))]));
+
+    // Prochains versements
+    var up = clear($('dash-upcoming'));
+    var items = S.upcoming(a, t, 45).slice(0, 5);
+    if (!items.length) {
+      up.appendChild(h('li', null, h('p', { className: 'empty' }, a.plans.length
+        ? 'Aucun versement prévu dans les 45 prochains jours.'
+        : 'Aucun investissement programmé pour le moment.')));
+    }
+    items.forEach(function (u) { up.appendChild(dueItem(u)); });
+
+    renderChartOnly();
+
+    // Catégories
     var cats = clear($('dash-cats'));
     if (!s.categories.length) cats.appendChild(h('p', { className: 'empty' }, 'Aucune dépense enregistrée ce mois-ci.'));
     var max = 0;
@@ -181,7 +251,7 @@
       var pct = ref ? Math.min(100, (c.amount / ref) * 100) : 0;
       var cls = c.budget ? (c.over ? 'over' : c.amount >= c.budget * 0.8 ? 'warn' : 'green') : '';
       cats.appendChild(h('div', { className: 'cat' }, [
-        h('div', { className: 'cat-head' }, [h('span', null, (ICONS[c.category] || '•') + ' ' + c.category), h('b', null, fmt(c.amount))]),
+        h('div', { className: 'cat-head' }, [h('span', null, icon(c.category) + ' ' + c.category), h('b', null, fmt(c.amount))]),
         h('div', { className: 'meter ' + cls }, h('span', { style: 'width:' + pct + '%' })),
         c.budget ? h('div', { className: 'cat-sub' + (c.over ? ' over' : '') },
           c.over ? 'Budget de ' + fmt(c.budget) + ' dépassé de ' + fmt(c.amount - c.budget)
@@ -189,15 +259,7 @@
       ]));
     });
 
-    var up = clear($('dash-upcoming'));
-    var items = S.upcoming(a, t, 45).slice(0, 6);
-    if (!items.length) {
-      up.appendChild(h('li', null, h('p', { className: 'empty' }, a.plans.length
-        ? 'Aucun versement prévu dans les 45 prochains jours.'
-        : 'Aucun investissement programmé pour le moment.')));
-    }
-    items.forEach(function (u) { up.appendChild(dueItem(u)); });
-
+    // Objectifs
     var goals = clear($('dash-goals'));
     if (!a.goals.length) goals.appendChild(h('p', { className: 'empty' }, 'Pas encore d\'objectif d\'épargne.'));
     a.goals.slice(0, 4).forEach(function (g) {
@@ -210,79 +272,186 @@
       ]));
     });
 
-    var adv = S.advice(a, t);
+    // Conseils
+    var adv = sortAdvice(S.advice(a, t));
     var box = clear($('dash-advice'));
     var tip = S.TIPS[(new Date().getDate()) % S.TIPS.length];
     var list = h('ul', { className: 'advice' });
-    var order = ['alerte', 'attention', 'bravo', 'info'];
-    adv.sort(function (x, y) { return order.indexOf(x.level) - order.indexOf(y.level); });
     adv.slice(0, 2).forEach(function (x) { list.appendChild(h('li', { className: x.level }, x.text)); });
     box.appendChild(list);
     box.appendChild(h('div', { className: 'tip', style: 'margin-top:10px' }, [h('h3', null, 'Astuce : ' + tip.t), h('p', null, tip.d)]));
 
+    // Patrimoine
     var tot = S.totals(a);
+    $('tot-cash').textContent = fmt(tot.cash);
     $('tot-saved').textContent = fmt(tot.saved);
-    $('tot-invested').textContent = fmt(tot.invested);
+    $('tot-invest').textContent = fmt(tot.investValue);
     $('tot-all').textContent = fmt(tot.total);
+    $('tot-gain').textContent = tot.invested
+      ? 'Placements : ' + fmt(tot.invested) + ' versés, ' + (tot.investGain >= 0 ? 'gain de ' : 'perte de ') + fmt(Math.abs(tot.investGain)) + '.'
+      : '';
   }
 
-  /** Ligne d'échéance avec bouton « Fait ». */
+  function sortAdvice(list) {
+    var order = ['alerte', 'attention', 'bravo', 'info'];
+    return list.sort(function (x, y) { return order.indexOf(x.level) - order.indexOf(y.level); });
+  }
+
+  // ---------- Versements d'investissement ----------
+
+  /** Ligne d'échéance avec bouton « Fait » (ouvre la saisie du montant réel). */
   function dueItem(u) {
-    var paid = !!S.findPayment(u.plan, u.date);
+    var pay = S.findPayment(u.plan, u.date);
+    var late = u.overdue && !pay;
     return h('li', null, [
-      datePill(u.date, u.overdue && !paid),
+      datePill(u.date, late),
       h('div', { className: 'li-main' }, [
         h('div', { className: 'li-title' }, u.plan.name),
-        h('div', { className: 'li-sub' + (u.overdue && !paid ? ' late' : '') },
-          fmt(u.plan.amount) + ' · ' + (u.overdue && !paid ? 'en attente depuis ' + shortDate(u.date) : relDays(u.date)))
+        h('div', { className: 'li-sub' + (late ? ' late' : '') },
+          pay ? fmt(pay.amount) + ' versés le ' + shortDate(pay.paidOn)
+            : fmt(u.plan.amount) + ' · ' + (late ? 'en attente depuis le ' + shortDate(u.date) : relDays(u.date)))
       ]),
       h('button', {
-        type: 'button', className: 'check-btn' + (paid ? ' done' : ''),
-        'aria-label': (paid ? 'Annuler le versement du ' : 'Marquer comme fait le versement du ') + shortDate(u.date),
-        onclick: function () {
-          var t = today();
-          S.markPaid(u.plan, u.date, u.date > t ? t : u.date);
-          save(); render();
-          flash(paid ? 'Versement annulé.' : 'Versement enregistré : ' + fmt(u.plan.amount) + '.');
-        }
-      }, paid ? '✓ Fait' : 'Fait')
+        type: 'button', className: 'check-btn' + (pay ? ' done' : ''),
+        'aria-label': (pay ? 'Modifier le versement du ' : 'Noter le versement du ') + shortDate(u.date),
+        onclick: function () { paymentDialog(u.plan, u.date); }
+      }, pay ? '✓ Fait' : 'Fait')
     ]);
+  }
+
+  function paymentDialog(plan, due) {
+    var a = acc(), pay = S.findPayment(plan, due);
+    openForm({
+      title: (pay ? 'Versement du ' : 'Noter le versement du ') + shortDate(due),
+      fields: [
+        { type: 'info', name: 'i', label: plan.name + ' · montant prévu : ' + fmt(plan.amount) },
+        { name: 'amount', label: 'Montant réellement versé', type: 'amount', value: pay ? pay.amount : plan.amount },
+        { name: 'paidOn', label: 'Date du versement', type: 'date', value: pay ? pay.paidOn : today(), half: true },
+        { name: 'walletId', label: 'Payé avec', type: 'select', options: walletOptions(a), value: pay && S.findById(a.wallets, pay.walletId) ? pay.walletId : a.wallets[0].id, half: true }
+      ],
+      submit: pay ? 'Enregistrer' : 'Valider le versement',
+      onSubmit: function (v) {
+        S.recordPayment(plan, due, { amount: v.amount, paidOn: v.paidOn, walletId: v.walletId });
+        save(); render();
+        flash('Versement enregistré : ' + fmt(S.toAmount(v.amount)) + '.');
+      },
+      danger: pay ? { label: 'Annuler ce versement', onClick: function () {
+        if (!window.confirm('Annuler le versement du ' + shortDate(due) + ' ?')) return false;
+        commit(function () { S.cancelPayment(plan, due); }, 'Versement annulé.');
+      } } : null
+    });
   }
 
   // ---------- Opérations ----------
 
   function setTxType(type) {
     ui.txType = type;
-    qsa('.seg-btn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-type') === type)); });
-    var sel = clear($('tx-category'));
-    (type === 'revenu' ? S.INCOME_CATEGORIES : S.EXPENSE_CATEGORIES).forEach(function (c) {
-      sel.appendChild(h('option', { value: c }, (ICONS[c] || '•') + ' ' + c));
-    });
+    qsa('#tx-form .seg-btn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-type') === type)); });
+    fillSelect($('tx-category'), categoryOptions(type));
+    $('tx-wallet-label').textContent = type === 'revenu' ? 'Reçu sur' : 'Payé avec';
   }
-  qsa('.seg-btn').forEach(function (b) { b.addEventListener('click', function () { setTxType(b.getAttribute('data-type')); }); });
+  qsa('#tx-form .seg-btn').forEach(function (b) { b.addEventListener('click', function () { setTxType(b.getAttribute('data-type')); }); });
+  fillSelect($('tx-repeat-freq'), freqOptions(), 'mensuel');
+  $('tx-repeat').addEventListener('change', function () { $('tx-repeat-box').hidden = !this.checked; });
 
   $('tx-form').addEventListener('submit', function (e) {
     e.preventDefault();
+    var a = acc();
     try {
-      var tx = S.addTransaction(acc(), {
-        type: ui.txType, amount: S.toAmount($('tx-amount').value), category: $('tx-category').value,
-        date: $('tx-date').value, note: $('tx-note').value
-      });
+      var data = {
+        type: ui.txType, amount: $('tx-amount').value, category: $('tx-category').value,
+        date: $('tx-date').value, note: $('tx-note').value, walletId: $('tx-wallet').value
+      };
+      var repeat = $('tx-repeat').checked;
+      var tx = S.addTransaction(a, data);
+      if (repeat) {
+        data.frequency = $('tx-repeat-freq').value;
+        data.start = tx.date;
+        var rec = S.addRecurring(a, data, tx.date);
+        tx.recurringId = rec.id;
+        runRecurring();
+      }
       formError(this, null);
       save();
       ui.month = S.monthKey(tx.date);
       $('tx-amount').value = ''; $('tx-note').value = '';
+      $('tx-repeat').checked = false; $('tx-repeat-box').hidden = true;
       render();
-      flash((tx.type === 'revenu' ? 'Revenu' : 'Dépense') + ' de ' + fmt(tx.amount) + ' enregistré' + (tx.type === 'revenu' ? '.' : 'e.'));
+      flash((tx.type === 'revenu' ? 'Revenu' : 'Dépense') + ' de ' + fmt(tx.amount) + ' enregistré' + (tx.type === 'revenu' ? '' : 'e') +
+        (repeat ? ', et répété automatiquement.' : '.'));
       $('tx-amount').focus();
     } catch (err) { formError(this, err.message); }
   });
 
   $('tx-filter').addEventListener('change', function () { renderOperations(); });
 
+  function txDialog(tx) {
+    var a = acc();
+    openForm({
+      title: 'Modifier l\'opération',
+      fields: [
+        tx.recurringId ? { type: 'info', name: 'i', label: 'Créée par une opération automatique : la modifier ici ne change que celle-ci.' } : null,
+        { name: 'type', label: 'Type', type: 'select', options: TYPE_OPTIONS, value: tx.type, half: true },
+        { name: 'amount', label: 'Montant', type: 'amount', value: tx.amount, half: true },
+        { name: 'category', label: 'Catégorie', type: 'select', options: categoryOptions(tx.type), value: tx.category },
+        { name: 'date', label: 'Date', type: 'date', value: tx.date, half: true },
+        { name: 'walletId', label: 'Moyen de paiement', type: 'select', options: walletOptions(a), value: tx.walletId, half: true },
+        { name: 'note', label: 'Note', type: 'text', value: tx.note, optional: true }
+      ].filter(Boolean),
+      onChange: function (name, v, api) {
+        if (name === 'type') api.setOptions('category', categoryOptions(v.type));
+      },
+      onSubmit: function (v) {
+        S.updateTransaction(a, tx.id, v);
+        save(); ui.month = S.monthKey(v.date); render();
+        flash('Opération modifiée.');
+      },
+      danger: { label: 'Supprimer', onClick: function () {
+        if (!window.confirm('Supprimer cette opération de ' + fmt(tx.amount) + ' ?')) return false;
+        commit(function () { S.removeById(a.transactions, tx.id); }, 'Opération supprimée.');
+      } }
+    });
+  }
+
+  function recurringDialog(rec) {
+    var a = acc();
+    var r = rec || { type: 'depense', amount: '', category: S.EXPENSE_CATEGORIES[1], walletId: a.wallets[0].id, frequency: 'mensuel', start: today(), end: '', note: '' };
+    openForm({
+      title: rec ? 'Modifier l\'opération automatique' : 'Nouvelle opération automatique',
+      fields: [
+        { name: 'type', label: 'Type', type: 'select', options: TYPE_OPTIONS, value: r.type, half: true },
+        { name: 'amount', label: 'Montant', type: 'amount', value: r.amount, half: true },
+        { name: 'category', label: 'Catégorie', type: 'select', options: categoryOptions(r.type), value: r.category },
+        { name: 'note', label: 'Libellé', type: 'text', value: r.note, optional: true, placeholder: 'Ex. : salaire, loyer, abonnement internet' },
+        { name: 'frequency', label: 'Fréquence', type: 'select', options: freqOptions(), value: r.frequency, half: true },
+        { name: 'walletId', label: 'Moyen de paiement', type: 'select', options: walletOptions(a), value: r.walletId, half: true },
+        { name: 'start', label: rec ? 'Date de référence' : 'Première opération le', type: 'date', value: r.start, half: true,
+          hint: rec ? null : 'Si la date est passée, les opérations manquantes depuis cette date seront ajoutées.' },
+        { name: 'end', label: 'Jusqu\'au', type: 'date', value: r.end, optional: true, half: true }
+      ],
+      onChange: function (name, v, api) {
+        if (name === 'type') api.setOptions('category', categoryOptions(v.type));
+      },
+      onSubmit: function (v) {
+        if (rec) S.updateRecurring(a, rec.id, v); else S.addRecurring(a, v);
+        save();
+        var n = runRecurring();
+        render();
+        if (!n) flash(rec ? 'Opération automatique modifiée.' : 'Opération automatique créée.');
+      },
+      danger: rec ? { label: 'Arrêter', onClick: function () {
+        if (!window.confirm('Arrêter cette opération automatique ? Les opérations déjà créées sont conservées.')) return false;
+        commit(function () { S.removeById(a.recurring, rec.id); }, 'Opération automatique arrêtée.');
+      } } : null
+    });
+  }
+  $('rec-add').addEventListener('click', function () { recurringDialog(null); });
+
   function renderOperations() {
     var a = acc();
     if (!$('tx-date').value) $('tx-date').value = today();
+    var curWallet = $('tx-wallet').value;
+    fillSelect($('tx-wallet'), walletOptions(a), S.findById(a.wallets, curWallet) ? curWallet : a.wallets[0].id);
     $('tx-month').textContent = monthLabel(ui.month);
     var s = S.monthSummary(a, ui.month);
     $('tx-totals').textContent = 'Revenus ' + fmt(s.income) + ' · Dépenses ' + fmt(s.expense);
@@ -295,20 +464,33 @@
     if (!txs.length) list.appendChild(h('li', null, h('p', { className: 'empty' }, 'Aucune opération pour ce mois.')));
     txs.forEach(function (t) {
       var inc = t.type === 'revenu';
-      list.appendChild(h('li', null, [
-        h('span', { className: 'cat-icon' + (inc ? ' in' : ''), 'aria-hidden': 'true' }, ICONS[t.category] || '•'),
+      list.appendChild(h('li', { className: 'tappable', onclick: function () { txDialog(t); } }, [
+        h('span', { className: 'cat-icon' + (inc ? ' in' : ''), 'aria-hidden': 'true' }, icon(t.category)),
         h('div', { className: 'li-main' }, [
-          h('div', { className: 'li-title' }, t.note || t.category),
-          h('div', { className: 'li-sub' }, shortDate(t.date) + (t.note ? ' · ' + t.category : ''))
+          h('div', { className: 'li-title' }, (t.recurringId ? '↻ ' : '') + (t.note || t.category)),
+          h('div', { className: 'li-sub' }, shortDate(t.date) + ' · ' + walletName(a, t.walletId) + (t.note ? ' · ' + t.category : ''))
         ]),
         h('span', { className: 'amount ' + (inc ? 'in' : 'out') }, (inc ? '+ ' : '− ') + fmt(t.amount)),
-        h('button', {
-          type: 'button', className: 'icon-btn del', 'aria-label': 'Supprimer cette opération', title: 'Supprimer',
-          onclick: function () {
-            if (!window.confirm('Supprimer cette opération de ' + fmt(t.amount) + ' ?')) return;
-            S.removeById(a.transactions, t.id); save(); render();
-          }
-        }, '✕')
+        h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Modifier cette opération', title: 'Modifier',
+          onclick: function (e) { e.stopPropagation(); txDialog(t); } }, '✎')
+      ]));
+    });
+
+    var rl = clear($('rec-list'));
+    if (!a.recurring.length) rl.appendChild(h('li', null, h('p', { className: 'empty' }, 'Aucune opération automatique. Exemple : votre salaire chaque mois, le loyer, l\'abonnement internet.')));
+    a.recurring.forEach(function (r) {
+      var next = S.recurringNext(r, today());
+      var inc = r.type === 'revenu';
+      rl.appendChild(h('li', { className: 'tappable', onclick: function () { recurringDialog(r); } }, [
+        h('span', { className: 'cat-icon' + (inc ? ' in' : ''), 'aria-hidden': 'true' }, icon(r.category)),
+        h('div', { className: 'li-main' }, [
+          h('div', { className: 'li-title' }, r.note || r.category),
+          h('div', { className: 'li-sub' }, S.FREQUENCIES[r.frequency].label + ' · ' + walletName(a, r.walletId) + ' · ' +
+            (next ? 'prochaine le ' + shortDate(next) : 'terminée'))
+        ]),
+        h('span', { className: 'amount ' + (inc ? 'in' : 'out') }, (inc ? '+ ' : '− ') + fmt(r.amount)),
+        h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Modifier', title: 'Modifier',
+          onclick: function (e) { e.stopPropagation(); recurringDialog(r); } }, '✎')
       ]));
     });
 
@@ -316,7 +498,7 @@
     S.EXPENSE_CATEGORIES.forEach(function (c, i) {
       var id = 'budget-' + i;
       form.appendChild(h('div', null, [
-        h('label', { 'for': id }, (ICONS[c] || '•') + ' ' + c),
+        h('label', { 'for': id }, icon(c) + ' ' + c),
         h('div', { className: 'input-wrap' }, [
           h('input', { type: 'number', id: id, min: '0', step: '1', inputmode: 'numeric', 'data-cat': c,
             value: a.budgets[c] ? String(a.budgets[c]) : '', placeholder: '—' }),
@@ -340,8 +522,78 @@
   $('export-csv').addEventListener('click', function () {
     var a = acc();
     if (!a.transactions.length) { flash('Aucune opération à exporter.'); return; }
-    download('nn-suivi-' + slug(a.name) + '-operations.csv', '﻿' + S.toCSV(a), 'text/csv;charset=utf-8');
+    U.download('nn-suivi-' + slug(a.name) + '-operations.csv', '﻿' + S.toCSV(a), 'text/csv;charset=utf-8');
   });
+
+  // ---------- Transferts & moyens de paiement ----------
+
+  function transferDialog() {
+    var a = acc();
+    if (a.wallets.length < 2) { flash('Ajoutez d\'abord un deuxième moyen de paiement.'); show('comptes', 'wallets-card'); return; }
+    openForm({
+      title: 'Transfert entre moyens de paiement',
+      fields: [
+        { type: 'info', name: 'i', label: 'Retrait mobile money, dépôt à la banque… Un transfert n\'est ni une dépense ni un revenu.' },
+        { name: 'from', label: 'De', type: 'select', options: walletOptions(a), value: a.wallets[0].id, half: true },
+        { name: 'to', label: 'Vers', type: 'select', options: walletOptions(a), value: a.wallets[1].id, half: true },
+        { name: 'amount', label: 'Montant', type: 'amount', half: true },
+        { name: 'fee', label: 'Frais', type: 'amount', optional: true, half: true, hint: 'Comptés en dépense' },
+        { name: 'date', label: 'Date', type: 'date', value: today(), half: true },
+        { name: 'note', label: 'Note', type: 'text', optional: true, half: true }
+      ],
+      submit: 'Transférer',
+      onSubmit: function (v) {
+        var tr = S.addTransfer(a, v);
+        save(); render();
+        flash('Transfert de ' + fmt(tr.amount) + ' enregistré.');
+      }
+    });
+  }
+  $('quick-transfer').addEventListener('click', transferDialog);
+  $('wallet-transfer').addEventListener('click', transferDialog);
+
+  function kindOptions() {
+    return Object.keys(S.WALLET_KINDS).map(function (k) { return { value: k, label: WALLET_ICONS[k] + ' ' + S.WALLET_KINDS[k] }; });
+  }
+
+  function walletDialog(w) {
+    var a = acc();
+    openForm({
+      title: w ? 'Modifier « ' + w.name + ' »' : 'Nouveau moyen de paiement',
+      fields: [
+        { name: 'name', label: 'Nom', type: 'text', value: w ? w.name : '', placeholder: 'Ex. : Orange Money, Wave, Ecobank' },
+        { name: 'kind', label: 'Type', type: 'select', options: kindOptions(), value: w ? w.kind : 'mobile' },
+        w ? null : { name: 'opening', label: 'Solde actuel', type: 'amount', allowNegative: true, optional: true }
+      ].filter(Boolean),
+      onSubmit: function (v) {
+        if (w) S.updateWallet(a, w.id, v); else S.addWallet(a, v);
+        save(); render();
+        flash(w ? 'Moyen de paiement modifié.' : 'Moyen de paiement ajouté.');
+      },
+      danger: w ? { label: 'Supprimer', onClick: function () {
+        try { S.removeWallet(a, w.id); }
+        catch (e) { window.alert(e.message); return false; }
+        save(); render(); flash('Moyen de paiement supprimé.');
+      } } : null
+    });
+  }
+  $('wallet-add').addEventListener('click', function () { walletDialog(null); });
+
+  function balanceDialog(b) {
+    var a = acc();
+    openForm({
+      title: 'Corriger le solde « ' + b.wallet.name + ' »',
+      fields: [
+        { type: 'info', name: 'i', label: 'Solde calculé par NN Suivi : ' + fmt(b.balance) + '. Indiquez le montant réellement disponible (caisse comptée, solde affiché par le mobile money ou la banque).' },
+        { name: 'balance', label: 'Solde réel aujourd\'hui', type: 'amount', allowNegative: true, value: b.balance }
+      ],
+      onSubmit: function (v) {
+        S.setWalletBalance(a, b.wallet.id, v.balance);
+        save(); render();
+        flash('Solde corrigé.');
+      }
+    });
+  }
 
   // ---------- Épargne ----------
 
@@ -352,16 +604,30 @@
   $('goal-form').addEventListener('submit', function (e) {
     e.preventDefault();
     try {
-      var g = S.addGoal(acc(), { name: $('goal-name').value, target: $('goal-target').value, deadline: $('goal-deadline').value });
-      var init = S.toAmount($('goal-initial').value);
-      if (init > 0) S.addContribution(g, init, today());
+      var g = S.addGoal(acc(), { name: $('goal-name').value, target: $('goal-target').value,
+        deadline: $('goal-deadline').value, initial: $('goal-initial').value }, today());
       formError(this, null);
-      save();
-      this.reset();
-      render();
+      save(); this.reset(); render();
       flash('Objectif « ' + g.name + ' » créé.');
     } catch (err) { formError(this, err.message); }
   });
+
+  function goalDialog(g) {
+    var a = acc();
+    openForm({
+      title: 'Modifier l\'objectif',
+      fields: [
+        { name: 'name', label: 'Nom', type: 'text', value: g.name },
+        { name: 'target', label: 'Montant visé', type: 'amount', value: g.target },
+        { name: 'deadline', label: 'Date limite', type: 'date', value: g.deadline, optional: true }
+      ],
+      onSubmit: function (v) { S.updateGoal(a, g.id, v); save(); render(); flash('Objectif modifié.'); },
+      danger: { label: 'Supprimer', onClick: function () {
+        if (!window.confirm('Supprimer l\'objectif « ' + g.name + ' » et son historique ? Les sommes versées seront rendues au moyen de paiement d\'origine dans le calcul des soldes.')) return false;
+        commit(function () { S.removeById(a.goals, g.id); }, 'Objectif supprimé.');
+      } }
+    });
+  }
 
   function renderGoals() {
     var a = acc(), t = today();
@@ -377,20 +643,23 @@
       var tipText, tipCls = '';
       if (p.done) { tipText = 'Objectif atteint, bravo !'; tipCls = 'ok'; }
       else if (p.late) { tipText = 'Date limite dépassée : il manque ' + fmt(p.remaining) + '.'; tipCls = 'late'; }
-      else if (p.perMonth) tipText = 'Mettez de côté ' + fmt(p.perMonth) + ' par mois pendant ' + p.monthsLeft + ' mois pour l\'atteindre le ' + shortDate(g.deadline) + '.';
+      else if (p.perMonth) tipText = 'Mettez de côté ' + fmt(p.perMonth) + ' par mois pendant ' + plural(p.monthsLeft, 'mois').replace('moiss', 'mois') + ' pour l\'atteindre le ' + shortDate(g.deadline) + '.';
       else tipText = 'Ajoutez une date limite pour savoir combien épargner chaque mois.';
 
-      var amountIn = h('input', { type: 'number', min: '1', step: '1', inputmode: 'numeric', placeholder: 'Montant', 'aria-label': 'Montant à ajouter' });
-      var dateIn = h('input', { type: 'date', value: t, 'aria-label': 'Date du versement' });
+      var amountIn = h('input', { type: 'number', min: '1', step: '1', inputmode: 'numeric', placeholder: 'Montant', 'aria-label': 'Montant' });
+      var dateIn = h('input', { type: 'date', value: t, 'aria-label': 'Date' });
+      var walletIn = h('select', { 'aria-label': 'Depuis le moyen de paiement' });
+      fillSelect(walletIn, walletOptions(a), a.wallets[0].id);
       var err = h('p', { className: 'error', role: 'alert', hidden: true });
 
       var hist = h('ul', { className: 'list' });
       S.sortByDateDesc(g.contributions).forEach(function (c) {
         hist.appendChild(h('li', null, [
-          h('div', { className: 'li-main' }, shortDate(c.date)),
+          h('div', { className: 'li-main' }, [h('div', null, c.opening ? 'Déjà épargné (avant NN Suivi)' : shortDate(c.date)),
+            c.opening ? null : h('div', { className: 'li-sub' }, (c.amount < 0 ? 'vers ' : 'depuis ') + walletName(a, c.walletId))]),
           h('span', { className: 'amount ' + (c.amount < 0 ? 'out' : 'in') }, (c.amount < 0 ? '− ' : '+ ') + fmt(Math.abs(c.amount))),
-          h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Supprimer ce versement',
-            onclick: function () { if (window.confirm('Supprimer ce versement ?')) { S.removeById(g.contributions, c.id); save(); render(); } } }, '✕')
+          h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Supprimer cette ligne',
+            onclick: function () { if (window.confirm('Supprimer cette ligne ?')) commit(function () { S.removeById(g.contributions, c.id); }); } }, '✕')
         ]));
       });
 
@@ -399,7 +668,7 @@
           var v = S.toAmount(amountIn.value);
           if (!(v > 0)) throw new Error('Saisissez un montant supérieur à 0.');
           if (sign < 0 && v > p.saved) throw new Error('Vous ne pouvez pas retirer plus que le montant épargné (' + fmt(p.saved) + ').');
-          S.addContribution(g, sign * v, dateIn.value);
+          S.addContribution(g, sign * v, dateIn.value, walletIn.value);
           save(); render();
           flash(sign > 0 ? fmt(v) + ' ajoutés à « ' + g.name + ' ».' : fmt(v) + ' retirés de « ' + g.name + ' ».');
         } catch (e2) { err.textContent = e2.message; err.hidden = false; }
@@ -408,14 +677,14 @@
       box.appendChild(h('article', { className: 'card goal' }, [
         h('div', { className: 'goal-head' }, [
           h('div', null, [h('h3', null, g.name), h('div', { className: 'plan-sub' }, 'Objectif ' + fmt(g.target) + (g.deadline ? ' · avant le ' + shortDate(g.deadline) : ''))]),
-          h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Supprimer l\'objectif ' + g.name,
-            onclick: function () { if (window.confirm('Supprimer l\'objectif « ' + g.name + ' » et son historique ?')) { S.removeById(a.goals, g.id); save(); render(); } } }, '✕')
+          h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Modifier l\'objectif ' + g.name, title: 'Modifier',
+            onclick: function () { goalDialog(g); } }, '✎')
         ]),
         h('div', { className: 'meter green' }, h('span', { style: 'width:' + p.pct + '%' })),
         h('div', { className: 'goal-figs' }, [h('span', null, ['Épargné ', h('b', null, fmt(p.saved))]), h('span', null, [h('b', null, p.pct + ' %')]), h('span', null, ['Reste ', h('b', null, fmt(p.remaining))])]),
         h('div', { className: 'goal-tip ' + tipCls }, tipText),
         err,
-        h('div', { className: 'contrib-form' }, [amountIn, dateIn,
+        h('div', { className: 'contrib-form' }, [amountIn, dateIn, walletIn,
           h('button', { type: 'button', className: 'btn small', onclick: function () { contribute(1); } }, '+ Ajouter')]),
         h('details', null, [
           h('summary', null, 'Historique (' + g.contributions.length + ') et retrait'),
@@ -429,10 +698,7 @@
 
   // ---------- Investissements ----------
 
-  Object.keys(S.FREQUENCIES).forEach(function (k) {
-    $('plan-frequency').appendChild(h('option', { value: k }, S.FREQUENCIES[k].label));
-  });
-  $('plan-frequency').value = 'mensuel';
+  fillSelect($('plan-frequency'), freqOptions(), 'mensuel');
 
   $('plan-form').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -452,8 +718,47 @@
   $('export-ics').addEventListener('click', function () {
     var a = acc();
     if (!a.plans.length) { flash('Programmez d\'abord un versement.'); return; }
-    download('nn-suivi-' + slug(a.name) + '-versements.ics', S.toICS(a, today(), 12), 'text/calendar;charset=utf-8');
+    U.download('nn-suivi-' + slug(a.name) + '-versements.ics', S.toICS(a, today(), 12), 'text/calendar;charset=utf-8');
   });
+
+  function planDialog(plan) {
+    var a = acc();
+    openForm({
+      title: 'Modifier le placement',
+      fields: [
+        { name: 'name', label: 'Nom', type: 'text', value: plan.name },
+        { name: 'amount', label: 'Montant de chaque versement', type: 'amount', value: plan.amount, half: true },
+        { name: 'frequency', label: 'Fréquence', type: 'select', options: freqOptions(), value: plan.frequency, half: true },
+        { name: 'start', label: 'Premier versement', type: 'date', value: plan.start, half: true },
+        { name: 'end', label: 'Date de fin', type: 'date', value: plan.end, optional: true, half: true },
+        { name: 'note', label: 'Note', type: 'text', value: plan.note, optional: true },
+        { type: 'info', name: 'i', label: 'Les versements déjà notés restent dans l\'historique.' }
+      ],
+      onSubmit: function (v) { S.updatePlan(a, plan.id, v); save(); render(); flash('Placement modifié.'); },
+      danger: { label: 'Supprimer', onClick: function () {
+        if (!window.confirm('Supprimer « ' + plan.name + ' » et tout son historique de versements ?')) return false;
+        commit(function () { S.removeById(a.plans, plan.id); }, 'Placement supprimé.');
+      } }
+    });
+  }
+
+  function valuationDialog(plan) {
+    var cv = S.currentValue(plan);
+    openForm({
+      title: 'Valeur actuelle de « ' + plan.name + ' »',
+      fields: [
+        { type: 'info', name: 'i', label: 'Indiquez la valeur totale affichée sur votre relevé ou votre application (versements + gains ou pertes). Total versé à ce jour : ' + fmt(cv.invested) + '.' },
+        { name: 'value', label: 'Valeur actuelle', type: 'amount', value: cv.value, half: true },
+        { name: 'date', label: 'À la date du', type: 'date', value: today(), half: true }
+      ],
+      onSubmit: function (v) {
+        S.addValuation(plan, v.date, v.value);
+        save(); render();
+        var n = S.currentValue(plan);
+        flash('Valeur enregistrée : ' + (n.gain >= 0 ? 'gain de ' : 'perte de ') + fmt(Math.abs(n.gain)) + '.');
+      }
+    });
+  }
 
   function renderPlans() {
     var a = acc(), t = today();
@@ -476,12 +781,21 @@
 
       var hist = h('ul', { className: 'list' });
       plan.payments.slice().sort(function (x, y) { return x.due < y.due ? 1 : -1; }).forEach(function (pay) {
-        hist.appendChild(h('li', null, [
+        hist.appendChild(h('li', { className: 'tappable', onclick: function () { paymentDialog(plan, pay.due); } }, [
           h('div', { className: 'li-main' }, [h('div', null, 'Échéance du ' + shortDate(pay.due)),
-            h('div', { className: 'li-sub' }, 'versé le ' + shortDate(pay.paidOn))]),
+            h('div', { className: 'li-sub' }, 'versé le ' + shortDate(pay.paidOn) + ' · ' + walletName(a, pay.walletId))]),
           h('span', { className: 'amount in' }, fmt(pay.amount)),
-          h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Annuler ce versement',
-            onclick: function () { if (window.confirm('Annuler le versement du ' + shortDate(pay.due) + ' ?')) { S.markPaid(plan, pay.due); save(); render(); } } }, '✕')
+          h('span', { className: 'icon-btn del', 'aria-hidden': 'true' }, '✎')
+        ]));
+      });
+
+      var vals = h('ul', { className: 'list' });
+      S.sortByDateDesc(plan.valuations).forEach(function (v) {
+        vals.appendChild(h('li', null, [
+          h('div', { className: 'li-main' }, 'Relevé du ' + shortDate(v.date)),
+          h('span', { className: 'amount' }, fmt(v.value)),
+          h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Supprimer ce relevé',
+            onclick: function () { if (window.confirm('Supprimer ce relevé ?')) commit(function () { S.removeById(plan.valuations, v.id); }); } }, '✕')
         ]));
       });
 
@@ -491,32 +805,41 @@
       }));
       years.value = '5';
       var out = h('div', { className: 'projection-out' });
-      function project() {
+      var project = function () {
         var r = parseFloat(String(rate.value).replace(',', '.')) || 0;
         var pr = S.projectPlan(plan, Number(years.value), r);
         clear(out).appendChild(h('span', null, ['Versé : ' + fmt(pr.paid) + ' → valeur estimée ', h('b', null, fmt(pr.value)),
           ' (dont ' + fmt(pr.gain) + ' de gains).']));
-      }
+      };
       rate.addEventListener('input', project); years.addEventListener('change', project);
       project();
 
+      var gainCls = st.gain > 0 ? 'good' : st.gain < 0 ? 'bad' : '';
       box.appendChild(h('article', { className: 'card plan' }, [
         h('div', { className: 'goal-head' }, [
           h('div', null, [h('h3', null, plan.name),
             h('div', { className: 'plan-sub' }, fmt(plan.amount) + ' · ' + freq + ' · depuis le ' + shortDate(plan.start) +
               (plan.end ? ' · jusqu\'au ' + shortDate(plan.end) : '') + (plan.note ? ' · ' + plan.note : ''))]),
-          h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Supprimer le placement ' + plan.name,
-            onclick: function () { if (window.confirm('Supprimer « ' + plan.name + ' » et tout son historique de versements ?')) { S.removeById(a.plans, plan.id); save(); render(); } } }, '✕')
+          h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Modifier le placement ' + plan.name, title: 'Modifier',
+            onclick: function () { planDialog(plan); } }, '✎')
         ]),
         h('div', { className: 'plan-meta' }, [
-          h('div', null, [h('span', null, 'Prochain versement'), h('b', null, st.next ? shortDate(st.next) : '—')]),
-          h('div', null, [h('span', null, 'Total investi'), h('b', null, fmt(st.invested))]),
-          h('div', null, [h('span', null, 'Par an'), h('b', null, fmt(st.perYear))])
+          h('div', null, [h('span', null, 'Total versé'), h('b', null, fmt(st.invested))]),
+          h('div', null, [h('span', null, 'Valeur actuelle'), h('b', null, fmt(st.value))]),
+          h('div', null, [h('span', null, 'Gain / perte'), h('b', { className: gainCls },
+            st.valuedOn ? (st.gain >= 0 ? '+' : '') + fmt(st.gain) + ' (' + (st.gainPct >= 0 ? '+' : '') + String(st.gainPct).replace('.', ',') + ' %)' : '—')])
         ]),
-        st.overdue.length ? h('div', { className: 'goal-tip late' }, st.overdue.length + (st.overdue.length > 1 ? ' versements en attente.' : ' versement en attente.') + ' Cochez « Fait » une fois versé.') : null,
+        h('div', { className: 'value-line' }, [
+          h('span', { className: 'plan-sub' }, st.valuedOn ? 'Valeur relevée le ' + shortDate(st.valuedOn) + (st.next ? ' · prochain versement le ' + shortDate(st.next) : '')
+            : 'Aucune valeur relevée : la valeur affichée est le total versé.'),
+          h('button', { type: 'button', className: 'btn ghost small', onclick: function () { valuationDialog(plan); } }, 'Mettre à jour la valeur')
+        ]),
+        st.overdue.length ? h('div', { className: 'goal-tip late' }, plural(st.overdue.length, 'versement') + ' en attente. Appuyez sur « Fait » une fois versé.') : null,
         dueList,
-        h('details', null, [h('summary', null, 'Historique (' + plan.payments.length + ')'),
+        h('details', null, [h('summary', null, 'Historique des versements (' + plan.payments.length + ')'),
           plan.payments.length ? hist : h('p', { className: 'empty' }, 'Aucun versement enregistré.')]),
+        h('details', null, [h('summary', null, 'Relevés de valeur (' + plan.valuations.length + ')'),
+          plan.valuations.length ? vals : h('p', { className: 'empty' }, 'Aucun relevé.')]),
         h('details', null, [h('summary', null, 'Projection'),
           h('div', { className: 'projection', style: 'margin-top:8px' }, ['Rendement estimé', rate, '% par an sur', years]),
           out,
@@ -529,9 +852,7 @@
 
   function renderAdvice() {
     var list = clear($('advice-list'));
-    var order = ['alerte', 'attention', 'bravo', 'info'];
-    S.advice(acc(), today()).sort(function (x, y) { return order.indexOf(x.level) - order.indexOf(y.level); })
-      .forEach(function (x) { list.appendChild(h('li', { className: x.level }, x.text)); });
+    sortAdvice(S.advice(acc(), today())).forEach(function (x) { list.appendChild(h('li', { className: x.level }, x.text)); });
     var tips = $('tips');
     if (!tips.firstChild) {
       S.TIPS.forEach(function (tip) { tips.appendChild(h('div', { className: 'tip' }, [h('h3', null, tip.t), h('p', null, tip.d)])); });
@@ -540,7 +861,31 @@
 
   // ---------- Comptes ----------
 
+  function renderOverview() {
+    $('ov-month').textContent = monthLabel(ui.month);
+    var o = S.overview(state, ui.month, today());
+    var table = clear($('overview'));
+    var cols = ['Compte', 'Revenus', 'Dépenses', 'Épargné', 'Disponible', 'Patrimoine'];
+    table.appendChild(h('thead', null, h('tr', null, cols.map(function (c) { return h('th', null, c); }))));
+    var body = h('tbody');
+    o.rows.forEach(function (r) {
+      body.appendChild(h('tr', { className: r.account.id === state.activeId ? 'selected' : '' }, [
+        h('td', null, h('button', { type: 'button', className: 'link-btn plain', onclick: function () {
+          state.activeId = r.account.id; save(); show('accueil'); flash('Compte affiché : ' + r.account.name);
+        } }, [h('i', { className: 'dot', style: 'background:' + r.account.color }), ' ' + r.account.name, r.late ? h('b', { className: 'badge' }, String(r.late)) : null])),
+        h('td', null, fmt(r.income)), h('td', null, fmt(r.expense)), h('td', null, fmt(r.saved)),
+        h('td', { className: r.cash < 0 ? 'neg' : '' }, fmt(r.cash)), h('td', null, fmt(r.total))
+      ]));
+    });
+    table.appendChild(body);
+    if (o.rows.length > 1) {
+      table.appendChild(h('tfoot', null, h('tr', null, [h('td', null, 'Total'), h('td', null, fmt(o.total.income)), h('td', null, fmt(o.total.expense)),
+        h('td', null, fmt(o.total.saved)), h('td', null, fmt(o.total.cash)), h('td', null, fmt(o.total.total))])));
+    }
+  }
+
   function renderAccounts() {
+    renderOverview();
     $('acc-count').textContent = '(' + state.accounts.length + ' / ' + S.MAX_ACCOUNTS + ')';
     var full = state.accounts.length >= S.MAX_ACCOUNTS;
     $('acc-form').hidden = full;
@@ -551,29 +896,56 @@
     var list = clear($('acc-list'));
     state.accounts.forEach(function (a) {
       var active = a.id === state.activeId;
-      var s = S.monthSummary(a, S.monthKey(today()));
       list.appendChild(h('li', null, [
         h('i', { className: 'dot', style: 'background:' + a.color }),
         h('div', { className: 'li-main' }, [
           h('div', { className: 'acc-name' }, a.name),
-          h('div', { className: 'li-sub' }, active ? h('span', { className: 'acc-active' }, 'Compte affiché')
-            : 'Dépenses du mois : ' + fmt(s.expense))
+          active ? h('div', { className: 'acc-active' }, 'Compte affiché') : null
         ]),
         h('div', { className: 'acc-actions' }, [
           active ? null : h('button', { type: 'button', className: 'btn small', onclick: function () {
             state.activeId = a.id; save(); show('accueil'); flash('Compte affiché : ' + a.name);
           } }, 'Ouvrir'),
           h('button', { type: 'button', className: 'btn ghost small', onclick: function () {
-            var n = window.prompt('Nouveau nom du compte :', a.name);
-            if (n && n.trim()) { a.name = n.trim().slice(0, 40); save(); render(); }
-          } }, 'Renommer'),
-          state.accounts.length > 1 ? h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Supprimer le compte ' + a.name, onclick: function () {
-            if (!window.confirm('Supprimer le compte « ' + a.name + ' » et toutes ses données ? Cette action est définitive.')) return;
-            S.removeAccount(state, a.id); save(); render(); flash('Compte supprimé.');
-          } }, '✕') : null
+            openForm({
+              title: 'Renommer le compte',
+              fields: [{ name: 'name', label: 'Nom', type: 'text', value: a.name }],
+              onSubmit: function (v) {
+                var n = String(v.name || '').trim();
+                if (!n) throw new Error('Donnez un nom au compte.');
+                a.name = n.slice(0, 40); save(); render();
+              },
+              danger: state.accounts.length > 1 ? { label: 'Supprimer le compte', onClick: function () {
+                if (!window.confirm('Supprimer le compte « ' + a.name + ' » et toutes ses données ? Cette action est définitive.')) return false;
+                commit(function () { S.removeAccount(state, a.id); }, 'Compte supprimé.');
+              } } : null
+            });
+          } }, 'Modifier')
         ])
       ]));
     });
+
+    // Moyens de paiement du compte affiché
+    var a = acc();
+    $('wallets-owner').textContent = '— ' + a.name;
+    var wl = clear($('wallet-list'));
+    S.walletBalances(a).forEach(function (b) {
+      wl.appendChild(h('li', null, [
+        h('span', { className: 'cat-icon', 'aria-hidden': 'true' }, WALLET_ICONS[b.wallet.kind] || '👛'),
+        h('div', { className: 'li-main' }, [h('div', { className: 'li-title' }, b.wallet.name),
+          h('div', { className: 'li-sub' }, S.WALLET_KINDS[b.wallet.kind])]),
+        h('span', { className: 'amount' + (b.balance < 0 ? ' neg' : '') }, fmt(b.balance)),
+        h('div', { className: 'acc-actions' }, [
+          h('button', { type: 'button', className: 'btn ghost small', onclick: function () { balanceDialog(b); } }, 'Corriger'),
+          h('button', { type: 'button', className: 'icon-btn del', 'aria-label': 'Modifier ' + b.wallet.name, onclick: function () { walletDialog(b.wallet); } }, '✎')
+        ])
+      ]));
+    });
+
+    renderPinCard();
+    var last = getLS(BACKUP_KEY);
+    $('backup-last').textContent = last ? 'Dernière sauvegarde : ' + shortDate(last) + '.' : 'Aucune sauvegarde pour l\'instant.';
+    renderInstall();
   }
 
   $('acc-form').addEventListener('submit', function (e) {
@@ -590,9 +962,61 @@
     } catch (e2) { err.textContent = e2.message; err.hidden = false; }
   });
 
-  $('backup-export').addEventListener('click', function () {
-    download('nn-suivi-sauvegarde-' + today() + '.json', JSON.stringify(state, null, 2), 'application/json');
-  });
+  // ---------- Code PIN ----------
+
+  function pinDialog(change) {
+    openForm({
+      title: change ? 'Changer le code' : 'Créer un code de verrouillage',
+      fields: [
+        change ? { name: 'old', label: 'Code actuel', type: 'password' } : null,
+        { name: 'pin', label: 'Nouveau code (4 à 6 chiffres)', type: 'password', half: true },
+        { name: 'pin2', label: 'Confirmez le code', type: 'password', half: true },
+        { type: 'info', name: 'i', label: 'Retenez bien ce code : il ne peut pas être récupéré. En cas d\'oubli, il faudra effacer les données de cet appareil puis restaurer une sauvegarde.' }
+      ].filter(Boolean),
+      onSubmit: function (v) {
+        if (change && !L.check(v.old)) throw new Error('Le code actuel est incorrect.');
+        if (!L.validPin(v.pin)) throw new Error('Le code doit comporter de 4 à 6 chiffres.');
+        if (v.pin !== v.pin2) throw new Error('Les deux codes ne sont pas identiques.');
+        L.setPin(v.pin);
+        render();
+        flash(change ? 'Code modifié.' : 'Code activé : il sera demandé à chaque ouverture.');
+      }
+    });
+    qsa('#modal-form input[type=password]').forEach(function (i) { i.setAttribute('inputmode', 'numeric'); i.setAttribute('maxlength', '6'); i.setAttribute('autocomplete', 'off'); });
+  }
+
+  function renderPinCard() {
+    var on = L.isEnabled();
+    $('pin-status').textContent = on ? 'Code activé : il est demandé à chaque ouverture de NN Suivi.' : 'Aucun code : toute personne qui ouvre l\'application sur ce téléphone voit vos comptes.';
+    var box = clear($('pin-actions'));
+    if (!on) {
+      box.appendChild(h('button', { type: 'button', className: 'btn', onclick: function () { pinDialog(false); } }, 'Activer un code'));
+      return;
+    }
+    box.appendChild(h('button', { type: 'button', className: 'btn ghost', onclick: function () { pinDialog(true); } }, 'Changer le code'));
+    box.appendChild(h('button', { type: 'button', className: 'btn ghost', onclick: function () { L.lockNow(); } }, 'Verrouiller maintenant'));
+    box.appendChild(h('button', { type: 'button', className: 'btn danger', onclick: function () {
+      openForm({
+        title: 'Désactiver le code',
+        fields: [{ name: 'old', label: 'Code actuel', type: 'password' }],
+        submit: 'Désactiver',
+        onSubmit: function (v) {
+          if (!L.check(v.old)) throw new Error('Le code est incorrect.');
+          L.disable(); render(); flash('Code désactivé.');
+        }
+      });
+    } }, 'Désactiver'));
+  }
+  $('lock-btn').addEventListener('click', function () { L.lockNow(); });
+
+  // ---------- Sauvegarde ----------
+
+  function exportBackup() {
+    U.download('nn-suivi-sauvegarde-' + today() + '.json', JSON.stringify(state, null, 2), 'application/json');
+    setLS(BACKUP_KEY, today());
+    render();
+  }
+  $('backup-export').addEventListener('click', exportBackup);
 
   $('backup-import').addEventListener('change', function () {
     var file = this.files && this.files[0];
@@ -605,26 +1029,82 @@
       try { st = S.normalizeState(JSON.parse(reader.result)); } catch (e) { st = null; }
       input.value = '';
       if (!st) { err.textContent = 'Ce fichier n\'est pas une sauvegarde NN Suivi valide.'; err.hidden = false; return; }
-      if (!window.confirm('Remplacer toutes les données actuelles par cette sauvegarde (' + st.accounts.length + ' compte' + (st.accounts.length > 1 ? 's' : '') + ') ?')) return;
+      if (!window.confirm('Remplacer toutes les données actuelles par cette sauvegarde (' + plural(st.accounts.length, 'compte') + ') ?')) return;
       err.hidden = true;
-      state = st; save(); show('accueil'); flash('Sauvegarde restaurée.');
+      state = st; save(); runRecurring(); show('accueil'); flash('Sauvegarde restaurée.');
     };
     reader.readAsText(file);
   });
 
+  function wipeAll() {
+    try { window.localStorage.removeItem(STORAGE_KEY); window.localStorage.removeItem(BACKUP_KEY); } catch (e) { /* rien */ }
+    L.disable();
+    state = S.createState('Mon compte'); save();
+  }
+
   $('reset-all').addEventListener('click', function () {
     if (!window.confirm('Effacer définitivement tous les comptes et toutes les données de NN Suivi sur cet appareil ?')) return;
     if (!window.confirm('Dernière confirmation : tout sera perdu. Continuer ?')) return;
-    state = S.createState('Mon compte'); save(); show('accueil'); flash('Toutes les données ont été effacées.');
+    wipeAll(); show('accueil'); flash('Toutes les données ont été effacées.');
   });
+
+  // ---------- Hors ligne & installation ----------
+
+  var installEvent = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); installEvent = e;
+    if (ui.view === 'comptes') renderInstall();
+  });
+  $('install-btn').addEventListener('click', function () {
+    if (!installEvent) return;
+    installEvent.prompt();
+    installEvent = null; renderInstall();
+  });
+
+  var offlineReady = false;
+  function renderInstall() {
+    $('install-btn').hidden = !installEvent;
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone;
+    $('offline-status').textContent = (standalone ? 'NN Suivi est installée sur cet appareil. ' : '') +
+      (offlineReady ? 'Fonctionnement hors ligne : prêt.' : 'Fonctionnement hors ligne : disponible une fois l\'application ouverte depuis internet (adresse en https).');
+  }
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').then(function () {
+      return navigator.serviceWorker.ready;
+    }).then(function () {
+      offlineReady = true;
+      if (ui.view === 'comptes') renderInstall();
+    })['catch'](function () { /* le site reste utilisable en ligne */ });
+  }
 
   // ---------- Démarrage ----------
 
-  $('year').textContent = new Date().getFullYear();
-  $('tx-date').value = today();
-  $('plan-start').value = today();
-  setTxType('depense');
-  $('storage-warning').hidden = storageOk;
-  var start = (window.location.hash || '').replace('#', '');
-  show(document.getElementById('view-' + start) ? start : 'accueil');
+  var started = false;
+  function start() {
+    if (started) { runRecurring(); render(); return; }
+    started = true;
+    $('year').textContent = new Date().getFullYear();
+    $('tx-date').value = today();
+    $('plan-start').value = today();
+    setTxType('depense');
+    $('storage-warning').hidden = storageOk;
+    runRecurring();
+    var hash = (window.location.hash || '').replace('#', '');
+    show(document.getElementById('view-' + hash) ? hash : 'accueil');
+  }
+
+  function forgot() {
+    if (!window.confirm('Le code ne peut pas être récupéré. Pour continuer, il faut effacer toutes les données de NN Suivi sur cet appareil, puis restaurer une sauvegarde si vous en avez une. Effacer maintenant ?')) return;
+    if (!window.confirm('Dernière confirmation : tous les comptes de cet appareil seront effacés. Continuer ?')) return;
+    wipeAll();
+    window.location.reload();
+  }
+
+  // Le jour change pendant que l'application reste ouverte : on crée les opérations automatiques du jour.
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && started && !L.isLocked() && runRecurring()) render();
+  });
+
+  L.init(start, forgot);
 })();
