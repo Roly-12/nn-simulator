@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <!-- ===== Écran de verrouillage ===== -->
@@ -76,7 +76,8 @@
       <div class="hero">
         <span class="label">Reste disponible ce mois</span>
         <span id="dash-rest" class="big">—</span>
-        <span class="detail">revenus − dépenses − épargne et investissements du mois</span>
+        <span class="detail" id="dash-rest-detail">revenus − dépenses − épargne et investissements du mois</span>
+        <div id="dash-carry" class="carry" hidden></div>
         <div class="quick">
           <button type="button" class="btn light" data-quick="depense">+ Dépense</button>
           <button type="button" class="btn light" data-quick="revenu">+ Revenu</button>
@@ -420,9 +421,9 @@
     </div>
   </div>
 
-  <script src="core.js?v=3"></script>
-  <script src="lock.js?v=3"></script>
-  <script src="ui.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="core.js?v=4"></script>
+  <script src="lock.js?v=4"></script>
+  <script src="ui.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

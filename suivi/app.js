@@ -210,6 +210,7 @@
     $('dash-month').textContent = monthLabel(ui.month);
     $('dash-rest').textContent = fmt(s.rest);
     $('dash-rest').className = 'big' + (s.rest < 0 ? ' neg' : '');
+    renderCarry(a, s);
     $('dash-income').textContent = fmt(s.income);
     $('dash-expense').textContent = fmt(s.expense);
     $('dash-saved').textContent = fmt(s.saved);
@@ -290,6 +291,60 @@
     $('tot-gain').textContent = tot.invested
       ? 'Placements : ' + fmt(tot.invested) + ' versés, ' + (tot.investGain >= 0 ? 'gain de ' : 'perte de ') + fmt(Math.abs(tot.investGain)) + '.'
       : '';
+  }
+
+  // ---------- Report du reste sur le mois suivant ----------
+
+  function monthName(m) { return monthLabel(m).split(' ')[0]; }
+  function deMois(m) { var n = monthName(m); return (/^[aeiouyéèh]/i.test(n) ? 'd\'' : 'de ') + n; }
+
+  function renderCarry(a, s) {
+    $('dash-rest-detail').textContent = s.carriedIn
+      ? 'report ' + deMois(S.previousMonth(s.month)) + ' + revenus − dépenses − épargne et investissements' + (s.carriedOut ? ' − report' : '')
+      : 'revenus − dépenses − épargne et investissements du mois' + (s.carriedOut ? ' − report' : '');
+    var box = clear($('dash-carry'));
+    var next = S.nextMonth(s.month);
+    var canCarry = s.month <= S.monthKey(today());
+    if (s.carriedIn) {
+      box.appendChild(h('div', { className: 'carry-line' }, '↘ ' + fmt(s.carriedIn) + ' reçus ' + deMois(S.previousMonth(s.month))));
+    }
+    if (s.carriedOut) {
+      box.appendChild(h('div', { className: 'carry-line' }, [
+        '↗ ' + fmt(s.carriedOut) + ' reportés sur ' + monthName(next) + ' ',
+        h('button', { type: 'button', className: 'link-btn light inline', onclick: function () { carryDialog(s.month); } }, 'Modifier')
+      ]));
+    } else if (canCarry && s.available > 0) {
+      box.appendChild(h('button', { type: 'button', className: 'btn light carry-btn', onclick: function () { carryDialog(s.month); } },
+        'Reporter le reste sur ' + monthName(next) + ' →'));
+    }
+    box.hidden = !box.firstChild;
+  }
+
+  function carryDialog(month) {
+    var a = acc();
+    var existing = S.findCarryover(a, month);
+    var max = S.carryableAmount(a, month);
+    var next = S.nextMonth(month);
+    openForm({
+      title: 'Reporter le reste ' + deMois(month) + ' sur ' + monthName(next),
+      fields: [
+        { type: 'info', name: 'i', label: 'Reste ' + deMois(month) + ' : ' + fmt(max) + '. Le montant reporté s\'ajoute au reste disponible ' + deMois(next) +
+          '. L\'argent ne change pas de place : vos soldes (espèces, mobile money…) restent les mêmes. Le report se fait toujours vers le mois suivant, jamais vers un mois passé.' },
+        { name: 'amount', label: 'Montant à reporter', type: 'amount', value: existing ? Math.min(existing.amount, max) || existing.amount : max,
+          hint: 'Tout le reste par défaut. Vous pouvez reporter seulement une partie.' }
+      ],
+      submit: existing ? 'Enregistrer' : 'Reporter',
+      onSubmit: function (v) {
+        var c = S.carryOver(a, month, v.amount, today());
+        save(); render();
+        flash(fmt(c.amount) + ' reportés sur ' + monthName(next) + '.');
+      },
+      danger: existing ? { label: 'Annuler le report', onClick: function () {
+        try { S.cancelCarryover(a, month); }
+        catch (e) { window.alert(e.message); return false; }
+        save(); render(); flash('Report annulé.');
+      } } : null
+    });
   }
 
   function sortAdvice(list) {
@@ -454,7 +509,8 @@
     fillSelect($('tx-wallet'), walletOptions(a), S.findById(a.wallets, curWallet) ? curWallet : a.wallets[0].id);
     $('tx-month').textContent = monthLabel(ui.month);
     var s = S.monthSummary(a, ui.month);
-    $('tx-totals').textContent = 'Revenus ' + fmt(s.income) + ' · Dépenses ' + fmt(s.expense);
+    $('tx-totals').textContent = (s.carriedIn ? 'Report reçu ' + fmt(s.carriedIn) + ' · ' : '') + 'Revenus ' + fmt(s.income) + ' · Dépenses ' + fmt(s.expense) +
+      (s.carriedOut ? ' · Reporté ' + fmt(s.carriedOut) : '');
 
     var filter = $('tx-filter').value;
     var list = clear($('tx-list'));

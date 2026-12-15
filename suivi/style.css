@@ -435,3 +435,9 @@ body.modal-open { overflow: hidden; }
   .account-switch select { max-width: 124px; }
   #lock-btn { width: 32px; height: 32px; font-size: 0.95rem; flex: none; }
 }
+
+/* Report du reste */
+.carry { margin-top: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.carry-line { font-size: 0.88rem; opacity: 0.92; }
+.carry-btn { font-size: 0.88rem; padding: 8px 12px; }
+.link-btn.light.inline { color: #fff; font-weight: 700; text-decoration: underline; padding: 0; }

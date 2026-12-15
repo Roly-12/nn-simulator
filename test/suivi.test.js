@@ -315,3 +315,53 @@ test('code PIN : empreinte SHA-256 correcte, code jamais stocké en clair', () =
   assert.ok(L.validPin('0000') && L.validPin('123456'));
   assert.ok(!L.validPin('123') && !L.validPin('1234567') && !L.validPin('12a4'));
 });
+
+test('report du reste : octobre vers novembre, jamais l\'inverse', () => {
+  const acc = S.createState('A').accounts[0];
+  S.addTransaction(acc, { type: 'revenu', amount: 300000, category: 'Salaire', date: '2026-10-01' });
+  S.addTransaction(acc, { type: 'depense', amount: 250000, category: 'Logement', date: '2026-10-02' });
+  S.addTransaction(acc, { type: 'revenu', amount: 300000, category: 'Salaire', date: '2026-11-01' });
+  S.addTransaction(acc, { type: 'depense', amount: 280000, category: 'Logement', date: '2026-11-02' });
+
+  const c = S.carryOver(acc, '2026-10', undefined, '2026-12-15');
+  assert.deepStrictEqual([c.from, c.to, c.amount], ['2026-10', '2026-11', 50000]);
+  const oct = S.monthSummary(acc, '2026-10'), nov = S.monthSummary(acc, '2026-11');
+  assert.strictEqual(oct.rest, 0);
+  assert.strictEqual(nov.carriedIn, 50000);
+  assert.strictEqual(nov.rest, 70000);
+  // le report n'est pas un revenu : le taux d'épargne ne change pas
+  assert.strictEqual(nov.income, 300000);
+  // novembre peut reporter sur décembre, y compris ce qu'il a reçu
+  S.carryOver(acc, '2026-11', '70000', '2026-12-15');
+  assert.strictEqual(S.monthSummary(acc, '2026-12').carriedIn, 70000);
+  // pas plus que le reste, pas depuis un mois futur
+  assert.throws(() => S.carryOver(acc, '2026-10', 60000, '2026-12-15'), /plus que le reste/);
+  assert.throws(() => S.carryOver(acc, '2027-01', 1, '2026-12-15'), /pas encore commencé/);
+  // pas d'annulation d'octobre tant que novembre a reporté ce qu'il en a reçu
+  assert.throws(() => S.cancelCarryover(acc, '2026-10'), /d'abord/);
+  assert.ok(S.cancelCarryover(acc, '2026-11'));
+  assert.ok(S.cancelCarryover(acc, '2026-10'));
+  assert.strictEqual(S.monthSummary(acc, '2026-11').rest, 20000);
+  // l'argent ne bouge pas des moyens de paiement
+  assert.strictEqual(S.totals(acc).cash, 70000);
+});
+
+test('report du reste : partiel, remplacé, et conservé dans les sauvegardes', () => {
+  const acc = S.createState('A').accounts[0];
+  S.addTransaction(acc, { type: 'revenu', amount: 100000, category: 'Salaire', date: '2026-12-01' });
+  S.carryOver(acc, '2026-12', 30000, '2026-12-15');
+  S.carryOver(acc, '2026-12', 40000, '2026-12-15');
+  assert.strictEqual(acc.carryovers.length, 1);
+  assert.strictEqual(S.monthSummary(acc, '2027-01').carriedIn, 40000);
+  assert.strictEqual(S.monthSummary(acc, '2026-12').rest, 60000);
+  const st = S.normalizeState(JSON.parse(JSON.stringify({ accounts: [acc] })));
+  assert.strictEqual(st.accounts[0].carryovers[0].amount, 40000);
+  // un report incohérent (vers un mois passé) est écarté à l'import
+  const bad = JSON.parse(JSON.stringify({ accounts: [acc] }));
+  bad.accounts[0].carryovers.push({ id: 'x', from: '2026-11', to: '2026-10', amount: 5 });
+  assert.strictEqual(S.normalizeState(bad).accounts[0].carryovers.length, 1);
+  // une dépense ajoutée après coup : le reste devient négatif, un conseil le signale
+  S.addTransaction(acc, { type: 'depense', amount: 80000, category: 'Santé', date: '2026-12-14' });
+  assert.strictEqual(S.monthSummary(acc, '2026-12').rest, -20000);
+  assert.ok(S.advice(acc, '2026-12-15').some((a) => /report dépasse/.test(a.text)));
+});

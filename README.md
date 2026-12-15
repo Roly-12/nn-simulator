@@ -19,6 +19,7 @@ Adresse : https://roly-12.github.io/nn-simulator/suivi/
 - **Moyens de paiement** par compte (espèces, mobile money, banque…) avec leur solde, **transferts** (retrait, dépôt, avec frais) et correction du solde réel
 - **Dépenses et revenus** par catégorie, modifiables ; export Excel (CSV)
 - **Opérations automatiques** (salaire, loyer, abonnements…) ajoutées toutes seules à leur date
+- **Report du reste** d'un mois sur le mois suivant (jamais vers un mois passé), en totalité ou en partie ; le mois suivant peut à son tour reporter son reste. L'argent ne bouge pas des moyens de paiement.
 - **Budgets mensuels** par catégorie, avec alerte à 80 % et en cas de dépassement
 - **Épargne par objectifs** : progression, montant à épargner chaque mois ; la somme « déjà épargnée » avant N&N Suivi ne compte pas dans l'épargne du mois
 - **Investissements réguliers** à date fixe : retards signalés, **montant réellement versé** et date réelle au moment de cocher « Fait », **valeur actuelle** et gain ou perte, projection, rappels dans l'agenda (.ics)

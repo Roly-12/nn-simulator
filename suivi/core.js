@@ -171,6 +171,7 @@
       transactions: [],
       recurring: [],
       transfers: [],
+      carryovers: [],
       budgets: {},
       goals: [],
       plans: []
@@ -211,6 +212,9 @@
         }).map(fixWallet),
         transfers: arr(a.transfers).filter(function (t) {
           return t && isValidISO(t.date) && t.amount > 0 && ids.indexOf(t.from) !== -1 && ids.indexOf(t.to) !== -1;
+        }),
+        carryovers: arr(a.carryovers).filter(function (c) {
+          return c && /^\d{4}-\d{2}$/.test(c.from) && c.to === nextMonth(c.from) && c.amount > 0;
         }),
         budgets: a.budgets && typeof a.budgets === 'object' ? a.budgets : {},
         goals: arr(a.goals).filter(function (g) { return g && g.id; }).map(function (g) {
@@ -694,9 +698,17 @@
 
     var needs = sum(categories, function (c) { return NEEDS.indexOf(c.category) !== -1 ? c.amount : 0; });
     var saved = savedGoals + invested;
+    // Reports de reste : reçu du mois précédent, envoyé au mois suivant.
+    var carriedIn = 0, carriedOut = 0;
+    (account.carryovers || []).forEach(function (c) {
+      if (c.to === month) carriedIn += c.amount;
+      if (c.from === month) carriedOut += c.amount;
+    });
+    var available = carriedIn + income - expense - saved;
     return {
       month: month, income: income, expense: expense, savedGoals: savedGoals, invested: invested,
-      saved: saved, rest: income - expense - saved,
+      saved: saved, carriedIn: carriedIn, carriedOut: carriedOut, available: available,
+      rest: available - carriedOut,
       savingsRate: income > 0 ? Math.round((saved / income) * 100) : 0,
       needs: needs, wants: expense - needs, categories: categories, count: tx.length
     };
@@ -750,6 +762,52 @@
     return { rows: rows, total: total };
   }
 
+  // ---------- Report du reste d'un mois sur le suivant ----------
+
+  function findCarryover(account, from) {
+    var list = account.carryovers || [];
+    for (var i = 0; i < list.length; i++) if (list[i].from === from) return list[i];
+    return null;
+  }
+
+  /** Reste qu'un mois peut reporter (sans compter son propre report déjà fait). */
+  function carryableAmount(account, month) {
+    return Math.max(0, monthSummary(account, month).available);
+  }
+
+  /**
+   * Reporte tout ou partie du reste du mois `from` sur le mois suivant (jamais sur un mois passé).
+   * Un seul report par mois : un nouveau report remplace l'ancien. `amount` vide = tout le reste.
+   */
+  function carryOver(account, from, amount, today) {
+    if (!/^\d{4}-\d{2}$/.test(String(from))) throw new Error('Mois non valide.');
+    if (today && from > monthKey(today)) throw new Error('Ce mois n\'a pas encore commencé : son reste ne peut pas être reporté.');
+    var max = carryableAmount(account, from);
+    var a = amount === undefined || amount === '' ? max : toAmount(amount);
+    if (!(a > 0)) throw new Error(max > 0 ? 'Le montant à reporter doit être supérieur à 0 FCFA.' : 'Il n\'y a pas de reste à reporter pour ce mois.');
+    if (a > max) throw new Error('Vous ne pouvez pas reporter plus que le reste du mois (' + fmt(max) + ').');
+    if (!account.carryovers) account.carryovers = [];
+    var c = findCarryover(account, from);
+    if (!c) { c = { id: uid(), from: from, to: nextMonth(from) }; account.carryovers.push(c); }
+    c.amount = a;
+    return c;
+  }
+
+  /** Annule un report. Refusé si le mois suivant a lui-même reporté ce qu'il avait reçu. */
+  function cancelCarryover(account, from) {
+    var c = findCarryover(account, from);
+    if (!c) return false;
+    var next = findCarryover(account, c.to);
+    if (next) {
+      var after = monthSummary(account, c.to).available - c.amount;
+      if (after < next.amount) {
+        throw new Error('Le mois suivant a déjà reporté ce montant plus loin. Modifiez ou annulez d\'abord ce report-là.');
+      }
+    }
+    account.carryovers.splice(account.carryovers.indexOf(c), 1);
+    return true;
+  }
+
   // ---------- Conseils ----------
 
   var TIPS = [
@@ -781,8 +839,12 @@
     if (!account.transactions.length) {
       out.push({ level: 'info', text: 'Commencez par enregistrer vos revenus et dépenses de ce mois : les conseils s\'adapteront à votre situation.' });
     }
-    if (s.income > 0 && s.expense > s.income) {
-      out.push({ level: 'alerte', text: 'Ce mois-ci, vos dépenses (' + fmt(s.expense) + ') dépassent vos revenus (' + fmt(s.income) + '). Repérez les postes à réduire en priorité.' });
+    if (s.income > 0 && s.expense > s.income + s.carriedIn) {
+      out.push({ level: 'alerte', text: 'Ce mois-ci, vos dépenses (' + fmt(s.expense) + ') dépassent vos revenus (' + fmt(s.income) + ')' +
+        (s.carriedIn ? ', même avec le reste reporté du mois dernier (' + fmt(s.carriedIn) + ')' : '') + '. Repérez les postes à réduire en priorité.' });
+    }
+    if (s.carriedOut > 0 && s.rest < 0) {
+      out.push({ level: 'attention', text: 'Vous avez reporté ' + fmt(s.carriedOut) + ' sur le mois suivant, mais de nouvelles dépenses ont réduit ce reste. Le report dépasse maintenant de ' + fmt(-s.rest) + ' : pensez à le modifier.' });
     }
     if (s.income > 0) {
       if (s.savingsRate >= 20) {
@@ -915,6 +977,7 @@
     addPlan: addPlan, updatePlan: updatePlan, schedule: schedule, findPayment: findPayment,
     recordPayment: recordPayment, cancelPayment: cancelPayment, addValuation: addValuation, currentValue: currentValue,
     planStatus: planStatus, annualAmount: annualAmount, upcoming: upcoming, projectPlan: projectPlan,
+    findCarryover: findCarryover, carryableAmount: carryableAmount, carryOver: carryOver, cancelCarryover: cancelCarryover,
     monthSummary: monthSummary, monthHistory: monthHistory, averageExpense: averageExpense, totals: totals,
     overview: overview, advice: advice, toCSV: toCSV, toICS: toICS
   };
