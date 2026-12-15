@@ -399,6 +399,14 @@ details .list li { padding: 6px 0; }
 .modal-actions .btn-row { margin-left: auto; }
 body.modal-open { overflow: hidden; }
 .modal-card:focus { outline: none; }
+/* Téléphone : la saisie devient une page normale (le clavier de l'iPhone sort sans problème). */
+body.modal-page #app { display: none !important; }
+body.modal-page .modal { position: static; display: block; background: #fff; padding: 0; min-height: 100vh; }
+body.modal-page .modal-card {
+  max-height: none; overflow: visible; border-radius: 0; box-shadow: none; max-width: 640px; margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+}
+body.modal-page .modal-head { position: sticky; top: 0; background: #fff; z-index: 2; padding: 6px 0; }
 @media (max-width: 700px) {
   .modal { align-items: flex-end; padding: 0; }
   .modal-card { border-radius: 16px 16px 0 0; max-height: 90vh; max-height: 94%; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }

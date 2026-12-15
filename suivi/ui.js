@@ -54,8 +54,14 @@
     if (!modalState) return;
     $('modal').hidden = true;
     document.body.className = document.body.className.replace(/\s*modal-open/g, '');
-    var back = modalState.returnFocus;
+    var back = modalState.returnFocus, pageY = modalState.pageY;
     modalState = null;
+    if (/\bmodal-page\b/.test(document.body.className)) {
+      // Mode page (téléphone) : on retrouve la page là où on l'avait laissée.
+      document.body.className = document.body.className.replace(/\s*modal-page/g, '');
+      if (pageY) root.scrollTo(0, pageY);
+      return;
+    }
     if (back && back.focus) back.focus();
   }
 
@@ -148,9 +154,16 @@
       } catch (ex) { err.textContent = ex.message; err.hidden = false; }
     };
 
-    modalState = { returnFocus: document.activeElement };
+    var wasOpen = !!modalState;
+    modalState = { returnFocus: document.activeElement, pageY: wasOpen ? 0 : (root.pageYOffset || 0) };
     $('modal').hidden = false;
-    document.body.className += ' modal-open';
+    if (isTouch()) {
+      // Sur téléphone, la saisie s'affiche comme une page normale et non comme une fenêtre posée
+      // par-dessus : sur iPhone (app installée sur l'écran d'accueil), une fenêtre fixe par-dessus
+      // la page peut empêcher le clavier de sortir.
+      if (!/\bmodal-page\b/.test(document.body.className)) document.body.className += ' modal-page';
+      root.scrollTo(0, 0);
+    } else if (!/\bmodal-open\b/.test(document.body.className)) document.body.className += ' modal-open';
     if (opts.onChange) opts.onChange('', values(), api);
     fitModal();
     var card = form.parentNode;
@@ -179,6 +192,7 @@
   function fitModal() {
     var m = $('modal'), vv = root.visualViewport;
     if (!m || !vv) return;
+    if (/\bmodal-page\b/.test(document.body.className)) { m.style.top = ''; m.style.height = ''; m.style.bottom = ''; return; }
     m.style.top = vv.offsetTop + 'px';
     m.style.height = vv.height + 'px';
     m.style.bottom = 'auto';
