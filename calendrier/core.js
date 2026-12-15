@@ -21,7 +21,8 @@
     { id: 'deplacement', label: 'Déplacement', color: '#f2a600' },
     { id: 'formation', label: 'Formation', color: '#ee7fac' },
     { id: 'personnel', label: 'Personnel', color: '#008a17' },
-    { id: 'autre', label: 'Autre', color: '#6a4ce2' }
+    { id: 'autre', label: 'Autre', color: '#6a4ce2' },
+    { id: 'anniversaire', label: 'Anniversaire / fête', color: '#ec4647' }
   ];
 
   var REPEATS = {
@@ -122,7 +123,7 @@
 
   function category(id) {
     for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].id === id) return CATEGORIES[i];
-    return CATEGORIES[CATEGORIES.length - 1];
+    return CATEGORIES[6];
   }
 
   /** Vérifie et nettoie une saisie. Lève une erreur en français si elle n'est pas valide. */
@@ -364,6 +365,65 @@
     return { version: VERSION, events: events };
   }
 
+  // ---------- Partage d'événements par lien ----------
+
+  var SHARE_FIELDS = ['title', 'category', 'allDay', 'date', 'endDate', 'start', 'end', 'location', 'people', 'notes',
+    'reminder', 'repeat', 'repeatUntil'];
+
+  function b64encode(str) {
+    if (typeof btoa === 'function') return btoa(unescape(encodeURIComponent(str)));
+    return Buffer.from(str, 'utf8').toString('base64');
+  }
+  function b64decode(b64) {
+    if (typeof atob === 'function') return decodeURIComponent(escape(atob(b64)));
+    return Buffer.from(b64, 'base64').toString('utf8');
+  }
+
+  /** Texte à mettre après « #ajouter= » dans l'adresse : les événements, sans leurs identifiants. */
+  function encodeShare(events) {
+    var list = events.map(function (ev) {
+      var o = {};
+      SHARE_FIELDS.forEach(function (k) {
+        var v = ev[k];
+        if (v === '' || v === false || v === undefined || (k === 'endDate' && v === ev.date) || (k === 'repeat' && v === 'none')) return;
+        o[k] = v;
+      });
+      return o;
+    });
+    return b64encode(JSON.stringify({ v: 1, e: list })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  /** Relit un lien de partage. Renvoie les événements valides (sans identifiant), ou lève une erreur. */
+  function decodeShare(code) {
+    var data;
+    try {
+      var b64 = String(code || '').replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      data = JSON.parse(b64decode(b64));
+    } catch (e) { throw new Error('Ce lien d\'ajout n\'est pas valide ou est incomplet.'); }
+    if (!data || Object.prototype.toString.call(data.e) !== '[object Array]') throw new Error('Ce lien d\'ajout ne contient aucun événement.');
+    var out = [];
+    data.e.slice(0, 200).forEach(function (e) {
+      try { out.push(cleanEvent(e || {})); } catch (err) { /* ignoré */ }
+    });
+    if (!out.length) throw new Error('Ce lien d\'ajout ne contient aucun événement valide.');
+    return out;
+  }
+
+  function sameEvent(a, b) {
+    return a.title === b.title && a.date === b.date && a.allDay === b.allDay && (a.start || '') === (b.start || '') && a.repeat === b.repeat;
+  }
+
+  /** Ajoute les événements reçus qui ne sont pas déjà dans l'agenda. Renvoie ceux ajoutés. */
+  function mergeEvents(state, events) {
+    var added = [];
+    events.forEach(function (e) {
+      var exists = state.events.some(function (x) { return sameEvent(x, e); });
+      if (!exists) added.push(addEvent(state, e));
+    });
+    return added;
+  }
+
   // ---------- Export vers l'agenda du téléphone (.ics) ----------
 
   function icsText(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
@@ -444,6 +504,7 @@
     category: category, cleanEvent: cleanEvent, addEvent: addEvent, findEvent: findEvent, updateEvent: updateEvent,
     updateOccurrence: updateOccurrence, deleteEvent: deleteEvent, occurrences: occurrences, expand: expand, onDay: onDay,
     matches: matches, dueReminders: dueReminders, reminderLabel: reminderLabel, occurrenceStart: occurrenceStart,
+    encodeShare: encodeShare, decodeShare: decodeShare, mergeEvents: mergeEvents, sameEvent: sameEvent,
     createState: createState, normalizeState: normalizeState, toICS: toICS, rrule: rrule
   };
 

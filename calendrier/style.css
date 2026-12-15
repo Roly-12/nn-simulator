@@ -541,3 +541,4 @@ select:disabled { opacity: 0.55; }
 .disclaimer a { margin-right: 4px; }
 .search { margin-bottom: 8px; }
 .container { padding-bottom: 96px; }
+.modal-actions > .btn-row:first-child { margin-left: 0; }

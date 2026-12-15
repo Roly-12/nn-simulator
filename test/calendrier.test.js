@@ -128,3 +128,22 @@ test('sauvegarde : relue et nettoyée', () => {
   assert.strictEqual(st.events.length, 1);
   assert.deepStrictEqual(st.events[0].exceptions, ['2026-12-22']);
 });
+
+test('lien de partage : aller-retour, accents, sans doublon', () => {
+  const st = A.createState();
+  const ev = A.addEvent(st, { title: 'Anniversaire d\'Éloïse', category: 'anniversaire', allDay: true, date: '2026-06-15', repeat: 'yearly', reminder: 1440, notes: 'Fête & gâteau' });
+  const code = A.encodeShare([ev]);
+  assert.match(code, /^[A-Za-z0-9_-]+$/, 'utilisable tel quel dans une adresse');
+  const back = A.decodeShare(code);
+  assert.strictEqual(back.length, 1);
+  assert.deepStrictEqual([back[0].title, back[0].category, back[0].repeat, back[0].reminder, back[0].notes],
+    ['Anniversaire d\'Éloïse', 'anniversaire', 'yearly', 1440, 'Fête & gâteau']);
+  assert.strictEqual(A.category('anniversaire').label, 'Anniversaire / fête');
+  assert.strictEqual(A.category('inconnue').id, 'autre');
+  const other = A.createState();
+  assert.strictEqual(A.mergeEvents(other, back).length, 1);
+  assert.strictEqual(A.mergeEvents(other, A.decodeShare(code)).length, 0, 'deuxième ouverture du lien : rien en double');
+  assert.deepStrictEqual(A.occurrences(other.events[0], '2027-01-01', '2028-12-31').map((o) => o.date), ['2027-06-15', '2028-06-15']);
+  assert.throws(() => A.decodeShare('nimporte-quoi'), /pas valide/);
+  assert.throws(() => A.decodeShare(A.encodeShare([])), /aucun événement/);
+});

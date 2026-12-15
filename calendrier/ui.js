@@ -111,9 +111,12 @@
     var err = h('p', { className: 'error', role: 'alert', hidden: true });
     form.appendChild(err);
     var actions = h('div', { className: 'modal-actions' }, [
-      opts.danger ? h('button', { type: 'button', className: 'btn danger', onclick: function () {
-        if (opts.danger.onClick() !== false) closeModal();
-      } }, opts.danger.label) : h('span'),
+      h('div', { className: 'btn-row' }, [
+        opts.danger ? h('button', { type: 'button', className: 'btn danger', onclick: function () {
+          if (opts.danger.onClick() !== false) closeModal();
+        } }, opts.danger.label) : null,
+        opts.extra ? h('button', { type: 'button', className: 'btn ghost', onclick: function () { opts.extra.onClick(); } }, opts.extra.label) : null
+      ]),
       h('div', { className: 'btn-row' }, [
         h('button', { type: 'button', className: 'btn ghost', onclick: closeModal }, 'Annuler'),
         h('button', { type: 'submit', className: 'btn' }, opts.submit || 'Enregistrer')

@@ -73,7 +73,7 @@
     });
     $('filters').hidden = view === 'reglages';
     $('fab').hidden = view === 'reglages';
-    if (window.history && window.history.replaceState && window.location.hash !== '#' + view) {
+    if (window.history && window.history.replaceState && window.location.hash !== '#' + view && !pendingImport) {
       window.history.replaceState(null, '', '#' + view);
     }
     render();
@@ -349,6 +349,7 @@
         A.updateEvent(state, ev.id, v);
         commit(series ? 'Toute la série a été modifiée.' : 'Événement modifié.');
       },
+      extra: ev ? { label: 'Partager', onClick: function () { shareEvents([ev]); } } : null,
       danger: ev ? { label: 'Supprimer', onClick: function () {
         if (!series) {
           if (!window.confirm('Supprimer « ' + ev.title + ' » ?')) return false;
@@ -361,6 +362,68 @@
       } } : null
     });
   }
+
+  // ---------- Partage et ajout par lien ----------
+
+  function shareLink(events) {
+    return location.origin + location.pathname + '#ajouter=' + A.encodeShare(events);
+  }
+
+  function shareEvents(events) {
+    var url = shareLink(events);
+    var title = events.length === 1 ? events[0].title : events.length + ' événements';
+    if (navigator.share) {
+      navigator.share({ title: title, text: 'À ajouter dans N&N Calendrier : ' + title, url: url })['catch'](function () { /* annulé */ });
+      return;
+    }
+    var done = function () { flash('Lien copié : envoyez-le par WhatsApp, SMS ou e-mail.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copiez ce lien et envoyez-le :', url); });
+    } else {
+      window.prompt('Copiez ce lien et envoyez-le :', url);
+    }
+  }
+
+  function describe(ev) {
+    var d = A.parseISO(ev.date);
+    var day = (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + A.MOIS[d.getMonth()];
+    var when = ev.repeat === 'yearly' ? 'chaque année le ' + day
+      : ev.repeat === 'none' ? A.longDate(ev.date) : A.REPEATS[ev.repeat].toLowerCase() + ', à partir du ' + A.longDate(ev.date);
+    return ev.title + ' — ' + when + (ev.allDay ? '' : ', ' + hm(ev.start)) + (ev.reminder >= 0 ? ' (rappel : ' + A.reminderLabel(ev.reminder).toLowerCase() + ')' : '');
+  }
+
+  var pendingImport = null;
+  function readImportFromHash() {
+    var m = /^#ajouter=([A-Za-z0-9_-]+)/.exec(window.location.hash || '');
+    if (m) pendingImport = m[1];
+  }
+
+  function handleImport() {
+    if (!pendingImport || !started || L.isLocked()) return;
+    var code = pendingImport;
+    pendingImport = null;
+    if (window.history && window.history.replaceState) window.history.replaceState(null, '', '#' + ui.view);
+    var events;
+    try { events = A.decodeShare(code); }
+    catch (e) { window.alert(e.message); return; }
+    var fresh = events.filter(function (e) { return !state.events.some(function (x) { return A.sameEvent(x, e); }); });
+    if (!fresh.length) { flash(events.length > 1 ? 'Ces événements sont déjà dans votre agenda.' : 'Cet événement est déjà dans votre agenda.'); return; }
+    var n = fresh.length;
+    openForm({
+      title: n > 1 ? 'Ajouter ' + n + ' événements ?' : 'Ajouter cet événement ?',
+      fields: fresh.map(function (e, i) {
+        return { type: 'info', name: 'ev' + i, label: '• ' + describe(e) };
+      }).concat(events.length > n ? [{ type: 'info', name: 'dup', label: (events.length - n) + ' autre(s) déjà présent(s) dans votre agenda.' }] : []),
+      submit: 'Ajouter à mon agenda',
+      onSubmit: function () {
+        var added = A.mergeEvents(state, fresh);
+        if (added.length) ui.cursor = added[0].date >= today() ? added[0].date : ui.cursor;
+        commit(added.length > 1 ? added.length + ' événements ajoutés.' : 'Événement ajouté.');
+      }
+    });
+  }
+
+  window.addEventListener('hashchange', function () { readImportFromHash(); handleImport(); });
 
   function deleteSeriesDialog(o) {
     openForm({
@@ -549,6 +612,7 @@
     var hash = (window.location.hash || '').replace('#', '');
     show(document.getElementById('view-' + hash) ? hash : 'mois');
     setInterval(checkReminders, 20000);
+    handleImport();
   }
 
   function forgot() {
@@ -562,5 +626,6 @@
     if (!document.hidden && started) { checkReminders(); if (ui.view !== 'reglages') render(); }
   });
 
-  L.init(start, forgot);
+  readImportFromHash();
+  L.init(function () { start(); handleImport(); }, forgot);
 })();

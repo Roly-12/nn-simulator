@@ -48,10 +48,11 @@ Adresse : https://roly-12.github.io/nn-simulator/calendrier/
 
 - Vues **Mois**, **Semaine** et **Agenda** (liste des prochains jours), bouton « Aujourd'hui »
 - Événements à une heure précise ou **toute la journée**, sur **un ou plusieurs jours**, avec lieu, participants et notes
-- **Catégories** en couleur (réunion, rendez-vous client, échéance / paiement, déplacement, formation, personnel, autre), à afficher ou masquer
+- **Catégories** en couleur (réunion, rendez-vous client, échéance / paiement, déplacement, formation, personnel, anniversaire / fête, autre), à afficher ou masquer
 - **Répétitions** : chaque jour, du lundi au vendredi, chaque semaine, toutes les 2 semaines, chaque mois (le 31 devient le dernier jour des mois plus courts), chaque année, avec date de fin. Modifier ou supprimer une seule date, cette date et les suivantes, ou toute la série
 - **Rappels** (de l'heure même à une semaine avant) affichés dans l'application et en notification quand elle est ouverte ; **export .ics** vers l'agenda du téléphone, répétitions et rappels compris, pour être prévenu même application fermée
 - **Recherche** sans tenir compte des accents
+- **Partage par lien** : le bouton « Partager » d'un événement crée un lien `…/calendrier/#ajouter=…` ; en l'ouvrant, la personne confirme et l'événement s'ajoute à son agenda (sans doublon si le lien est rouvert)
 - **Code PIN** propre au calendrier, **sauvegarde / restauration**, données gardées sur l'appareil
 
 Fichiers : `calendrier/core.js` (dates, répétitions, rappels, export ; testés dans `test/calendrier.test.js`), `calendrier/app.js` (interface),
