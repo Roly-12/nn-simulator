@@ -152,8 +152,50 @@
     $('modal').hidden = false;
     document.body.className += ' modal-open';
     if (opts.onChange) opts.onChange('', values(), api);
-    var first = form.querySelector('input:not([type=checkbox]), select');
-    if (first && first.focus) { try { first.focus(); } catch (e2) { /* rien */ } }
+    fitModal();
+    var card = form.parentNode;
+    card.scrollTop = 0;
+    if (isTouch()) {
+      // Sur téléphone (surtout l'app installée sur l'écran d'accueil d'un iPhone), placer le curseur
+      // automatiquement ne fait pas sortir le clavier, et toucher ensuite ce champ ne le fait plus
+      // sortir non plus. On ne place donc pas le curseur : le clavier sort quand on touche un champ.
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      card.setAttribute('tabindex', '-1');
+      try { card.focus({ preventScroll: true }); } catch (e1) { /* rien */ }
+    } else {
+      var first = form.querySelector('input:not([type=checkbox]), select');
+      if (first && first.focus) { try { first.focus(); } catch (e2) { /* rien */ } }
+    }
+  }
+
+  function isTouch() {
+    try {
+      return !!(root.matchMedia && root.matchMedia('(hover: none), (pointer: coarse)').matches) ||
+        ('ontouchstart' in root && !(root.matchMedia && root.matchMedia('(pointer: fine)').matches));
+    } catch (e) { return false; }
+  }
+
+  // Quand le clavier est ouvert, la fenêtre se place au-dessus de lui (sinon le clavier cache les champs).
+  function fitModal() {
+    var m = $('modal'), vv = root.visualViewport;
+    if (!m || !vv) return;
+    m.style.top = vv.offsetTop + 'px';
+    m.style.height = vv.height + 'px';
+    m.style.bottom = 'auto';
+  }
+  if (root.visualViewport) {
+    root.visualViewport.addEventListener('resize', fitModal);
+    root.visualViewport.addEventListener('scroll', fitModal);
+  }
+  // Le champ touché reste visible au-dessus du clavier.
+  if (root.document) {
+    root.document.addEventListener('focusin', function (e) {
+      var t = e.target;
+      if (!modalState || !t || !/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+      setTimeout(function () {
+        if (document.activeElement === t && t.scrollIntoView) { try { t.scrollIntoView({ block: 'center' }); } catch (e3) { t.scrollIntoView(false); } }
+      }, 350);
+    });
   }
 
   // ---------- Graphique (colonnes groupées) ----------
