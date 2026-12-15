@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>NN Suivi — Épargne et dépenses · N&amp;N Groupe</title>
+  <meta name="description" content="NN Suivi : suivez vos dépenses, épargnez avec des objectifs et investissez régulièrement. Jusqu'à 5 comptes.">
+  <meta name="theme-color" content="#0d2f57">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="NN Suivi">
+  <meta name="application-name" content="NN Suivi">
+  <link rel="icon" type="image/png" sizes="48x48" href="../assets/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <img class="brand-logo" src="../assets/logo-emblem.png" alt="Logo N&amp;N Groupe" width="56" height="46">
+      <div class="brand-text">
+        <div class="brand-name">NN Suivi</div>
+        <div class="brand-sub">N&amp;N Groupe · Épargne &amp; dépenses</div>
+      </div>
+      <label class="account-switch">
+        <span class="sr-only">Compte affiché</span>
+        <i id="account-dot" class="dot"></i>
+        <select id="account-select"></select>
+      </label>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <button type="button" class="tab" data-view="accueil"><span class="ico">◉</span>Accueil</button>
+    <button type="button" class="tab" data-view="operations"><span class="ico">⇄</span>Dépenses</button>
+    <button type="button" class="tab" data-view="epargne"><span class="ico">◎</span>Épargne</button>
+    <button type="button" class="tab" data-view="investir"><span class="ico">↗</span>Investir<b id="badge-late" class="badge" hidden></b></button>
+    <button type="button" class="tab" data-view="conseils"><span class="ico">✦</span>Conseils</button>
+    <button type="button" class="tab" data-view="comptes"><span class="ico">☰</span>Comptes</button>
+  </nav>
+
+  <main class="container">
+    <p id="storage-warning" class="notice warn" hidden>Ce navigateur ne permet pas d'enregistrer les données : elles seront perdues à la fermeture de la page. Utilisez la sauvegarde dans « Comptes ».</p>
+    <p id="flash" class="notice ok" role="status" hidden></p>
+
+    <!-- ===== Accueil ===== -->
+    <section class="view" id="view-accueil">
+      <div class="month-nav">
+        <button type="button" class="icon-btn" data-month-step="-1" aria-label="Mois précédent">‹</button>
+        <h1 id="dash-month">—</h1>
+        <button type="button" class="icon-btn" data-month-step="1" aria-label="Mois suivant">›</button>
+      </div>
+
+      <div class="hero">
+        <span class="label">Reste disponible ce mois</span>
+        <span id="dash-rest" class="big">—</span>
+        <span class="detail">revenus − dépenses − épargne et investissements</span>
+        <div class="quick">
+          <button type="button" class="btn light" data-quick="depense">+ Dépense</button>
+          <button type="button" class="btn light" data-quick="revenu">+ Revenu</button>
+          <button type="button" class="btn light" data-goto="epargne">+ Épargne</button>
+        </div>
+      </div>
+
+      <div class="tiles">
+        <div class="tile"><span>Revenus</span><strong id="dash-income">—</strong></div>
+        <div class="tile"><span>Dépenses</span><strong id="dash-expense">—</strong></div>
+        <div class="tile"><span>Épargné + investi</span><strong id="dash-saved">—</strong></div>
+        <div class="tile"><span>Taux d'épargne</span><strong id="dash-rate">—</strong><small>objectif 20 %</small></div>
+      </div>
+
+      <div class="grid-2">
+        <section class="card">
+          <h2>Dépenses par catégorie</h2>
+          <div id="dash-cats"></div>
+        </section>
+        <section class="card">
+          <h2>Prochains versements</h2>
+          <ul id="dash-upcoming" class="list"></ul>
+          <button type="button" class="link-btn" data-goto="investir">Gérer mes investissements →</button>
+        </section>
+      </div>
+
+      <div class="grid-2">
+        <section class="card">
+          <h2>Mes objectifs</h2>
+          <div id="dash-goals"></div>
+        </section>
+        <section class="card">
+          <h2>Conseil du moment</h2>
+          <div id="dash-advice"></div>
+          <button type="button" class="link-btn" data-goto="conseils">Tous les conseils et astuces →</button>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Cumul du compte</h2>
+        <dl class="summary">
+          <div><dt>Total épargné (objectifs)</dt><dd id="tot-saved">—</dd></div>
+          <div><dt>Total investi (versements réguliers)</dt><dd id="tot-invested">—</dd></div>
+          <div class="total"><dt>Patrimoine mis de côté</dt><dd id="tot-all">—</dd></div>
+        </dl>
+      </section>
+    </section>
+
+    <!-- ===== Opérations ===== -->
+    <section class="view" id="view-operations" hidden>
+      <h1>Dépenses et revenus</h1>
+      <div class="grid-2">
+        <form id="tx-form" class="card" novalidate>
+          <h2>Nouvelle opération</h2>
+          <div class="seg" role="group" aria-label="Type d'opération">
+            <button type="button" class="seg-btn" data-type="depense" aria-pressed="true">Dépense</button>
+            <button type="button" class="seg-btn" data-type="revenu" aria-pressed="false">Revenu</button>
+          </div>
+          <div class="field">
+            <label for="tx-amount">Montant</label>
+            <div class="input-wrap"><input type="number" id="tx-amount" min="1" step="1" inputmode="numeric" placeholder="0" required><span class="unit">FCFA</span></div>
+          </div>
+          <div class="field">
+            <label for="tx-category">Catégorie</label>
+            <select id="tx-category"></select>
+          </div>
+          <div class="field">
+            <label for="tx-date">Date</label>
+            <input type="date" id="tx-date" required>
+          </div>
+          <div class="field">
+            <label for="tx-note">Note <span class="optional">(facultatif)</span></label>
+            <input type="text" id="tx-note" maxlength="120" placeholder="Ex. : marché, taxi, facture d’électricité…">
+          </div>
+          <p class="error" role="alert" hidden></p>
+          <button type="submit" class="btn btn-block">Enregistrer</button>
+        </form>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Opérations du mois</h2>
+            <select id="tx-filter" aria-label="Filtrer les opérations">
+              <option value="all">Toutes</option>
+              <option value="depense">Dépenses</option>
+              <option value="revenu">Revenus</option>
+            </select>
+          </div>
+          <div class="month-nav small">
+            <button type="button" class="icon-btn" data-month-step="-1" aria-label="Mois précédent">‹</button>
+            <strong id="tx-month">—</strong>
+            <button type="button" class="icon-btn" data-month-step="1" aria-label="Mois suivant">›</button>
+          </div>
+          <p class="totals-line" id="tx-totals"></p>
+          <ul id="tx-list" class="list"></ul>
+          <button type="button" class="btn ghost" id="export-csv">Exporter toutes les opérations (Excel / CSV)</button>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Budgets mensuels</h2>
+        <p class="hint">Fixez un plafond par catégorie : NN Suivi vous prévient à 80 % et en cas de dépassement. Laissez vide pour ne pas suivre une catégorie.</p>
+        <form id="budget-form" class="budget-grid" novalidate></form>
+        <button type="button" class="btn" id="budget-save">Enregistrer les budgets</button>
+      </section>
+    </section>
+
+    <!-- ===== Épargne ===== -->
+    <section class="view" id="view-epargne" hidden>
+      <h1>Mon épargne</h1>
+      <p class="intro">Créez un objectif (fonds d'urgence, rentrée scolaire, terrain, tontine…). NN Suivi calcule combien mettre de côté chaque mois pour l'atteindre à temps.</p>
+      <div class="grid-2 top">
+        <div id="goal-list" class="stack"></div>
+        <form id="goal-form" class="card" novalidate>
+          <h2>Nouvel objectif</h2>
+          <div class="field">
+            <label for="goal-name">Nom</label>
+            <input type="text" id="goal-name" maxlength="60" placeholder="Ex. : Épargne de précaution" required>
+            <div class="chips" id="goal-ideas"></div>
+          </div>
+          <div class="field">
+            <label for="goal-target">Montant visé</label>
+            <div class="input-wrap"><input type="number" id="goal-target" min="1" step="1" inputmode="numeric" required><span class="unit">FCFA</span></div>
+          </div>
+          <div class="field">
+            <label for="goal-deadline">Date limite <span class="optional">(facultatif)</span></label>
+            <input type="date" id="goal-deadline">
+          </div>
+          <div class="field">
+            <label for="goal-initial">Déjà épargné <span class="optional">(facultatif)</span></label>
+            <div class="input-wrap"><input type="number" id="goal-initial" min="0" step="1" inputmode="numeric"><span class="unit">FCFA</span></div>
+          </div>
+          <p class="error" role="alert" hidden></p>
+          <button type="submit" class="btn btn-block">Créer l'objectif</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===== Investir ===== -->
+    <section class="view" id="view-investir" hidden>
+      <h1>Investir régulièrement</h1>
+      <p class="intro">Programmez vos versements à date fixe. Le jour venu, faites votre versement puis cochez-le : NN Suivi garde l'historique et vous signale les retards.</p>
+      <div class="grid-2 top">
+        <div id="plan-list" class="stack"></div>
+        <div class="stack">
+          <form id="plan-form" class="card" novalidate>
+            <h2>Nouveau versement régulier</h2>
+            <div class="field">
+              <label for="plan-name">Nom du placement</label>
+              <input type="text" id="plan-name" maxlength="60" placeholder="Ex. : Compte épargne, BRVM, tontine…" required>
+            </div>
+            <div class="field">
+              <label for="plan-amount">Montant de chaque versement</label>
+              <div class="input-wrap"><input type="number" id="plan-amount" min="1" step="1" inputmode="numeric" required><span class="unit">FCFA</span></div>
+            </div>
+            <div class="field">
+              <label for="plan-frequency">Fréquence</label>
+              <select id="plan-frequency"></select>
+            </div>
+            <div class="field">
+              <label for="plan-start">Date du premier versement</label>
+              <input type="date" id="plan-start" required>
+              <small class="hint">Les versements suivants tombent à la même date (le 31 devient le dernier jour des mois plus courts).</small>
+            </div>
+            <div class="field">
+              <label for="plan-end">Date de fin <span class="optional">(facultatif)</span></label>
+              <input type="date" id="plan-end">
+            </div>
+            <div class="field">
+              <label for="plan-note">Note <span class="optional">(facultatif)</span></label>
+              <input type="text" id="plan-note" maxlength="120" placeholder="Ex. : virement après le salaire">
+            </div>
+            <p class="error" role="alert" hidden></p>
+            <button type="submit" class="btn btn-block">Programmer</button>
+          </form>
+          <section class="card">
+            <h2>Rappels dans votre agenda</h2>
+            <p class="hint">Téléchargez le calendrier des 12 prochains versements de chaque placement et ouvrez-le : il s'ajoute à l'agenda du téléphone avec un rappel le jour J.</p>
+            <button type="button" class="btn ghost" id="export-ics">Ajouter à mon agenda (.ics)</button>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Conseils ===== -->
+    <section class="view" id="view-conseils" hidden>
+      <h1>Conseils et astuces</h1>
+      <section class="card">
+        <h2>Pour vous, ce mois-ci</h2>
+        <ul id="advice-list" class="advice"></ul>
+      </section>
+      <h2 class="section-title">Astuces pour mieux épargner</h2>
+      <div id="tips" class="tips"></div>
+    </section>
+
+    <!-- ===== Comptes ===== -->
+    <section class="view" id="view-comptes" hidden>
+      <h1>Mes comptes</h1>
+      <p class="intro">Jusqu'à 5 comptes, pour vous et pour les personnes dont vous gérez le budget. Chaque compte a ses propres opérations, objectifs et investissements.</p>
+      <div class="grid-2 top">
+        <section class="card">
+          <h2>Comptes <span id="acc-count" class="muted"></span></h2>
+          <ul id="acc-list" class="list"></ul>
+          <form id="acc-form" class="inline-form" novalidate>
+            <input type="text" id="acc-name" maxlength="40" placeholder="Nom du compte (ex. : Maman)" aria-label="Nom du nouveau compte">
+            <button type="submit" class="btn">Ajouter</button>
+          </form>
+          <p class="error" id="acc-error" role="alert" hidden></p>
+        </section>
+        <section class="card">
+          <h2>Sauvegarde</h2>
+          <p class="hint">Vos données restent sur cet appareil, dans ce navigateur : rien n'est envoyé sur internet. Sauvegardez régulièrement le fichier pour ne rien perdre en cas de changement de téléphone.</p>
+          <div class="btn-row">
+            <button type="button" class="btn" id="backup-export">Télécharger une sauvegarde</button>
+            <label class="btn ghost file-btn">Restaurer une sauvegarde<input type="file" id="backup-import" accept=".json,application/json"></label>
+          </div>
+          <p class="error" id="backup-error" role="alert" hidden></p>
+          <hr>
+          <button type="button" class="btn danger" id="reset-all">Tout effacer</button>
+        </section>
+      </div>
+    </section>
+
+    <p class="disclaimer">
+      NN Suivi est un outil de suivi personnel. Les conseils sont généraux et ne constituent pas un conseil en investissement personnalisé.
+      Tout placement comporte un risque de perte. <a href="../">Simulateur de prêt N&amp;N Investissement</a>
+    </p>
+  </main>
+
+  <footer class="site-footer">© <span id="year"></span> NN Suivi — N&amp;N Groupe · Investissement &amp; Progrès</footer>
+
+  <script src="core.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
