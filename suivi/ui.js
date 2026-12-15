@@ -54,14 +54,8 @@
     if (!modalState) return;
     $('modal').hidden = true;
     document.body.className = document.body.className.replace(/\s*modal-open/g, '');
-    var back = modalState.returnFocus, pageY = modalState.pageY;
+    var back = modalState.returnFocus;
     modalState = null;
-    if (/\bmodal-page\b/.test(document.body.className)) {
-      // Mode page (téléphone) : on retrouve la page là où on l'avait laissée.
-      document.body.className = document.body.className.replace(/\s*modal-page/g, '');
-      if (pageY) root.scrollTo(0, pageY);
-      return;
-    }
     if (back && back.focus) back.focus();
   }
 
@@ -154,62 +148,12 @@
       } catch (ex) { err.textContent = ex.message; err.hidden = false; }
     };
 
-    var wasOpen = !!modalState;
-    modalState = { returnFocus: document.activeElement, pageY: wasOpen ? 0 : (root.pageYOffset || 0) };
+    modalState = { returnFocus: document.activeElement };
     $('modal').hidden = false;
-    if (isTouch()) {
-      // Sur téléphone, la saisie s'affiche comme une page normale et non comme une fenêtre posée
-      // par-dessus : sur iPhone (app installée sur l'écran d'accueil), une fenêtre fixe par-dessus
-      // la page peut empêcher le clavier de sortir.
-      if (!/\bmodal-page\b/.test(document.body.className)) document.body.className += ' modal-page';
-      root.scrollTo(0, 0);
-    } else if (!/\bmodal-open\b/.test(document.body.className)) document.body.className += ' modal-open';
+    document.body.className += ' modal-open';
     if (opts.onChange) opts.onChange('', values(), api);
-    fitModal();
-    var card = form.parentNode;
-    card.scrollTop = 0;
-    if (isTouch()) {
-      // Sur téléphone (surtout l'app installée sur l'écran d'accueil d'un iPhone), placer le curseur
-      // automatiquement ne fait pas sortir le clavier, et toucher ensuite ce champ ne le fait plus
-      // sortir non plus. On ne place donc pas le curseur : le clavier sort quand on touche un champ.
-      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-      card.setAttribute('tabindex', '-1');
-      try { card.focus({ preventScroll: true }); } catch (e1) { /* rien */ }
-    } else {
-      var first = form.querySelector('input:not([type=checkbox]), select');
-      if (first && first.focus) { try { first.focus(); } catch (e2) { /* rien */ } }
-    }
-  }
-
-  function isTouch() {
-    try {
-      return !!(root.matchMedia && root.matchMedia('(hover: none), (pointer: coarse)').matches) ||
-        ('ontouchstart' in root && !(root.matchMedia && root.matchMedia('(pointer: fine)').matches));
-    } catch (e) { return false; }
-  }
-
-  // Quand le clavier est ouvert, la fenêtre se place au-dessus de lui (sinon le clavier cache les champs).
-  function fitModal() {
-    var m = $('modal'), vv = root.visualViewport;
-    if (!m || !vv) return;
-    if (/\bmodal-page\b/.test(document.body.className)) { m.style.top = ''; m.style.height = ''; m.style.bottom = ''; return; }
-    m.style.top = vv.offsetTop + 'px';
-    m.style.height = vv.height + 'px';
-    m.style.bottom = 'auto';
-  }
-  if (root.visualViewport) {
-    root.visualViewport.addEventListener('resize', fitModal);
-    root.visualViewport.addEventListener('scroll', fitModal);
-  }
-  // Le champ touché reste visible au-dessus du clavier.
-  if (root.document) {
-    root.document.addEventListener('focusin', function (e) {
-      var t = e.target;
-      if (!modalState || !t || !/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
-      setTimeout(function () {
-        if (document.activeElement === t && t.scrollIntoView) { try { t.scrollIntoView({ block: 'center' }); } catch (e3) { t.scrollIntoView(false); } }
-      }, 350);
-    });
+    var first = form.querySelector('input:not([type=checkbox]), select');
+    if (first && first.focus) { try { first.focus(); } catch (e2) { /* rien */ } }
   }
 
   // ---------- Graphique (colonnes groupées) ----------

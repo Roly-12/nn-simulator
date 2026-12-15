@@ -388,7 +388,7 @@ details .list li { padding: 6px 0; }
   display: flex; align-items: center; justify-content: center; padding: 16px;
 }
 .modal-card {
-  background: #fff; border-radius: 14px; width: 100%; max-width: 480px; max-height: 92vh; max-height: calc(100% - 8px); overflow: auto; -webkit-overflow-scrolling: touch;
+  background: #fff; border-radius: 14px; width: 100%; max-width: 480px; max-height: 92vh; overflow: auto;
   padding: 18px 20px 20px; box-shadow: 0 12px 40px rgba(13, 30, 50, 0.3);
 }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
@@ -398,18 +398,9 @@ details .list li { padding: 6px 0; }
 .modal-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; }
 .modal-actions .btn-row { margin-left: auto; }
 body.modal-open { overflow: hidden; }
-.modal-card:focus { outline: none; }
-/* Téléphone : la saisie devient une page normale (le clavier de l'iPhone sort sans problème). */
-body.modal-page #app { display: none !important; }
-body.modal-page .modal { position: static; display: block; background: #fff; padding: 0; min-height: 100vh; }
-body.modal-page .modal-card {
-  max-height: none; overflow: visible; border-radius: 0; box-shadow: none; max-width: 640px; margin: 0 auto;
-  padding: calc(16px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
-}
-body.modal-page .modal-head { position: sticky; top: 0; background: #fff; z-index: 2; padding: 6px 0; }
 @media (max-width: 700px) {
   .modal { align-items: flex-end; padding: 0; }
-  .modal-card { border-radius: 16px 16px 0 0; max-height: 90vh; max-height: 94%; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .modal-card { border-radius: 16px 16px 0 0; max-height: 90vh; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------- Écran de verrouillage ---------- */
