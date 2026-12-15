@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>N&amp;N Calendrier — Agenda · N&amp;N Groupe</title>
+  <meta name="description" content="N&amp;N Calendrier : rendez-vous, réunions, échéances et rappels de N&amp;N Groupe.">
+  <meta name="theme-color" content="#0d2f57">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="N&amp;N Calendrier">
+  <meta name="application-name" content="N&amp;N Calendrier">
+  <link rel="icon" type="image/png" sizes="48x48" href="../assets/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <!-- ===== Écran de verrouillage ===== -->
+  <div id="lock-screen" class="lock-screen" hidden>
+    <div class="lock-box">
+      <img src="../assets/logo-emblem.png" alt="Logo N&amp;N Groupe" width="72" height="59">
+      <div class="lock-title">N&amp;N Calendrier</div>
+      <p id="lock-msg" class="lock-msg" role="status">Saisissez votre code</p>
+      <div id="lock-dots" class="lock-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="lock-pad" class="lock-pad">
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+        <button type="button" data-k="del" aria-label="Effacer le dernier chiffre">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" aria-label="Valider">OK</button>
+      </div>
+      <button type="button" id="lock-forgot" class="link-btn light">Code oublié ?</button>
+    </div>
+  </div>
+
+  <div id="app">
+  <header class="site-header">
+    <div class="brand">
+      <img class="brand-logo" src="../assets/logo-emblem.png" alt="Logo N&amp;N Groupe" width="56" height="46">
+      <div class="brand-text">
+        <div class="brand-name">N&amp;N Calendrier</div>
+        <div class="brand-sub">N&amp;N Groupe · Agenda &amp; rappels</div>
+      </div>
+      <button type="button" id="lock-btn" class="icon-btn" aria-label="Verrouiller l'application" title="Verrouiller" hidden>🔒</button>
+      <button type="button" id="today-btn" class="btn ghost small">Aujourd'hui</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <button type="button" class="tab" data-view="mois"><span class="ico">▦</span>Mois</button>
+    <button type="button" class="tab" data-view="semaine"><span class="ico">☷</span>Semaine</button>
+    <button type="button" class="tab" data-view="agenda"><span class="ico">☰</span>Agenda</button>
+    <button type="button" class="tab" data-view="reglages"><span class="ico">⚙</span>Réglages</button>
+  </nav>
+
+  <main class="container">
+    <p id="storage-warning" class="notice warn" hidden>Ce navigateur ne permet pas d'enregistrer les données : elles seront perdues à la fermeture de la page.</p>
+    <div id="reminders" class="reminders" aria-live="assertive"></div>
+    <p id="flash" class="notice ok" role="status" hidden></p>
+
+    <div id="filters" class="filters" role="group" aria-label="Catégories affichées"></div>
+
+    <!-- ===== Mois ===== -->
+    <section class="view" id="view-mois">
+      <div class="cal-layout">
+        <section class="card cal-card">
+          <div class="cal-head">
+            <button type="button" class="icon-btn" data-step="-1" aria-label="Mois précédent">‹</button>
+            <h1 id="month-title">—</h1>
+            <button type="button" class="icon-btn" data-step="1" aria-label="Mois suivant">›</button>
+          </div>
+          <div class="cal-grid" id="cal-grid" role="grid" aria-label="Jours du mois"></div>
+        </section>
+        <section class="card day-card">
+          <div class="card-head">
+            <h2 id="day-title">—</h2>
+            <button type="button" class="btn small" id="day-add">+ Ajouter</button>
+          </div>
+          <ul id="day-list" class="ev-list"></ul>
+        </section>
+      </div>
+    </section>
+
+    <!-- ===== Semaine ===== -->
+    <section class="view" id="view-semaine" hidden>
+      <div class="cal-head plain">
+        <button type="button" class="icon-btn" data-step="-1" aria-label="Semaine précédente">‹</button>
+        <h1 id="week-title">—</h1>
+        <button type="button" class="icon-btn" data-step="1" aria-label="Semaine suivante">›</button>
+      </div>
+      <div id="week" class="week"></div>
+    </section>
+
+    <!-- ===== Agenda ===== -->
+    <section class="view" id="view-agenda" hidden>
+      <div class="search">
+        <input type="search" id="search" placeholder="Rechercher (titre, lieu, participant, note…)" aria-label="Rechercher un événement">
+      </div>
+      <p id="agenda-info" class="hint"></p>
+      <div id="agenda"></div>
+      <button type="button" class="btn ghost" id="agenda-more">Afficher plus loin</button>
+    </section>
+
+    <!-- ===== Réglages ===== -->
+    <section class="view" id="view-reglages" hidden>
+      <h1>Réglages</h1>
+      <div class="grid-2 top">
+        <section class="card">
+          <h2>Rappels</h2>
+          <p class="hint">Quand N&amp;N Calendrier est ouvert, les rappels s'affichent à l'écran et, si vous l'autorisez, en notification.</p>
+          <p class="hint" id="notif-status"></p>
+          <button type="button" class="btn" id="notif-btn">Autoriser les notifications</button>
+          <hr>
+          <h2>Rappels même application fermée</h2>
+          <p class="hint">Pour être prévenu même quand l'application est fermée, ajoutez vos événements à l'agenda du téléphone : téléchargez le fichier puis ouvrez-le. Les répétitions et les rappels sont repris. Refaites-le après avoir ajouté ou modifié des événements (les événements déjà ajoutés sont mis à jour, sans doublon, sur la plupart des téléphones).</p>
+          <button type="button" class="btn ghost" id="export-ics">Ajouter à l'agenda du téléphone (.ics)</button>
+        </section>
+
+        <section class="card">
+          <h2>Code de verrouillage</h2>
+          <p class="hint" id="pin-status"></p>
+          <div class="btn-row" id="pin-actions"></div>
+          <p class="hint" style="margin-top:12px">Le code est propre à N&amp;N Calendrier. Il empêche une autre personne qui prend votre téléphone d'ouvrir l'agenda. L'application se verrouille aussi après une minute en arrière-plan. Il ne chiffre pas les données.</p>
+        </section>
+      </div>
+
+      <div class="grid-2 top">
+        <section class="card">
+          <h2>Sauvegarde</h2>
+          <p class="hint">Vos événements restent sur cet appareil, dans ce navigateur : rien n'est envoyé sur internet. Sauvegardez régulièrement le fichier pour ne rien perdre en cas de changement de téléphone.</p>
+          <p class="hint" id="backup-last"></p>
+          <div class="btn-row">
+            <button type="button" class="btn" id="backup-export">Télécharger une sauvegarde</button>
+            <label class="btn ghost file-btn">Restaurer une sauvegarde<input type="file" id="backup-import" accept=".json,application/json"></label>
+          </div>
+          <p class="error" id="backup-error" role="alert" hidden></p>
+          <hr>
+          <button type="button" class="btn danger" id="reset-all">Tout effacer</button>
+        </section>
+
+        <section class="card">
+          <h2>Installer N&amp;N Calendrier sur le téléphone</h2>
+          <p class="hint">Une fois installée, l'application s'ouvre depuis l'écran d'accueil et fonctionne sans connexion internet.</p>
+          <button type="button" class="btn" id="install-btn" hidden>Installer l'application</button>
+          <ul class="install-steps">
+            <li><b>Android (Chrome)</b> : menu ⋮ puis « Ajouter à l'écran d'accueil » ou « Installer l'application ».</li>
+            <li><b>iPhone (Safari)</b> : bouton Partager ⬆ puis « Sur l'écran d'accueil ».</li>
+          </ul>
+          <p class="hint" id="offline-status"></p>
+        </section>
+      </div>
+      <p class="disclaimer"><a href="../suivi/">N&amp;N Suivi</a> · <a href="../">Simulateur de prêt N&amp;N Investissement</a></p>
+    </section>
+  </main>
+
+  <button type="button" id="fab" class="fab" aria-label="Ajouter un événement">+</button>
+
+  <footer class="site-footer">© <span id="year"></span> N&amp;N Calendrier — N&amp;N Groupe · Investissement &amp; Progrès</footer>
+  </div>
+
+  <!-- ===== Fenêtre de saisie ===== -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title"></h2>
+        <button type="button" class="icon-btn" id="modal-close" aria-label="Fermer">✕</button>
+      </div>
+      <form id="modal-form" novalidate></form>
+    </div>
+  </div>
+
+  <script src="core.js?v=1"></script>
+  <script src="lock.js?v=1"></script>
+  <script src="ui.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
