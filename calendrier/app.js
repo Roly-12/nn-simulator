@@ -423,6 +423,18 @@
     });
   }
 
+  // Lien collé à la main (iPhone : les liens s'ouvrent dans Safari, pas dans l'app de l'écran d'accueil).
+  $('link-add').addEventListener('click', function () {
+    var txt = ($('link-input').value || '').replace(/\s+/g, '');
+    var m = /ajouter=([A-Za-z0-9_-]+)/.exec(txt) || /^([A-Za-z0-9_-]{20,})$/.exec(txt);
+    var err = $('link-error');
+    if (!m) { err.textContent = 'Collez le lien complet, qui contient « #ajouter= ».'; err.hidden = false; return; }
+    try { A.decodeShare(m[1]); } catch (e) { err.textContent = e.message; err.hidden = false; return; }
+    err.hidden = true;
+    $('link-input').value = '';
+    pendingImport = m[1];
+    handleImport();
+  });
   window.addEventListener('hashchange', function () { readImportFromHash(); handleImport(); });
 
   function deleteSeriesDialog(o) {

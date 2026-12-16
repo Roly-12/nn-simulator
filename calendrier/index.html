@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <!-- ===== Écran de verrouillage ===== -->
@@ -115,6 +115,15 @@
           <h2>Rappels même application fermée</h2>
           <p class="hint">Pour être prévenu même quand l'application est fermée, ajoutez vos événements à l'agenda du téléphone : téléchargez le fichier puis ouvrez-le. Les répétitions et les rappels sont repris. Refaites-le après avoir ajouté ou modifié des événements (les événements déjà ajoutés sont mis à jour, sans doublon, sur la plupart des téléphones).</p>
           <button type="button" class="btn ghost" id="export-ics">Ajouter à l'agenda du téléphone (.ics)</button>
+          <hr>
+          <h2>Ajouter depuis un lien</h2>
+          <p class="hint">Sur iPhone, un lien reçu s'ouvre dans Safari et non dans l'application de l'écran d'accueil. Copiez le lien, collez-le ici, puis appuyez sur « Ajouter ».</p>
+          <div class="field">
+            <label for="link-input">Lien d'ajout</label>
+            <input type="text" id="link-input" placeholder="https://…/calendrier/#ajouter=…" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </div>
+          <p class="error" id="link-error" role="alert" hidden></p>
+          <button type="button" class="btn" id="link-add">Ajouter</button>
         </section>
 
         <section class="card">
@@ -156,7 +165,7 @@
 
   <button type="button" id="fab" class="fab" aria-label="Ajouter un événement">+</button>
 
-  <footer class="site-footer">© <span id="year"></span> N&amp;N Calendrier — N&amp;N Groupe · Investissement &amp; Progrès · version 4</footer>
+  <footer class="site-footer">© <span id="year"></span> N&amp;N Calendrier — N&amp;N Groupe · Investissement &amp; Progrès · version 5</footer>
   </div>
 
   <!-- ===== Fenêtre de saisie ===== -->
@@ -170,9 +179,9 @@
     </div>
   </div>
 
-  <script src="core.js?v=4"></script>
-  <script src="lock.js?v=4"></script>
-  <script src="ui.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <script src="core.js?v=5"></script>
+  <script src="lock.js?v=5"></script>
+  <script src="ui.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
