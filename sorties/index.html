@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Nos sorties</title>
+  <meta name="description" content="Nos sorties : l'agenda de nos sorties en amoureux, avec nos photos et vidéos, nos souvenirs, nos idées et notre bilan.">
+  <meta name="theme-color" content="#c8174f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nos sorties">
+  <meta name="application-name" content="Nos sorties">
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <!-- ===== Écran de verrouillage ===== -->
+  <div id="lock-screen" class="lock-screen" hidden>
+    <div class="lock-box">
+      <img src="icons/icon-192.png" alt="" width="72" height="72">
+      <div class="lock-title">Nos sorties</div>
+      <p id="lock-msg" class="lock-msg" role="status">Saisissez votre code</p>
+      <div id="lock-dots" class="lock-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="lock-pad" class="lock-pad">
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+        <button type="button" data-k="del" aria-label="Effacer le dernier chiffre">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" aria-label="Valider">OK</button>
+      </div>
+      <button type="button" id="lock-forgot" class="link-btn">Code oublié ?</button>
+    </div>
+  </div>
+
+  <div id="app">
+    <header class="top">
+      <div class="top-in">
+        <img src="icons/icon-192.png" alt="" width="44" height="44" class="top-logo">
+        <div class="top-text">
+          <h1>Nos sorties</h1>
+          <p id="together" class="top-sub">L'agenda de nos moments à deux</p>
+        </div>
+        <button type="button" id="lock-btn" class="round light" aria-label="Verrouiller l'application" title="Verrouiller" hidden>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </div>
+      <nav class="tabs" aria-label="Sections">
+        <button type="button" class="tab" data-view="agenda">Agenda</button>
+        <button type="button" class="tab" data-view="souvenirs">Souvenirs</button>
+        <button type="button" class="tab" data-view="idees">Idées</button>
+        <button type="button" class="tab" data-view="bilan">Bilan</button>
+        <button type="button" class="tab" data-view="reglages">Réglages</button>
+      </nav>
+    </header>
+
+    <main class="wrap">
+      <p id="storage-warning" class="notice" hidden>Ce navigateur ne permet pas d'enregistrer les données : elles seront perdues à la fermeture de la page.</p>
+
+      <!-- ===== Agenda ===== -->
+      <section class="view" id="view-agenda">
+        <div class="glance" id="glance"></div>
+        <div class="cal-layout">
+          <section class="card cal">
+            <div class="cal-head">
+              <button type="button" class="round" data-step="-1" aria-label="Mois précédent">‹</button>
+              <h2 id="month-title">—</h2>
+              <button type="button" class="round" data-step="1" aria-label="Mois suivant">›</button>
+            </div>
+            <div class="cal-dow" aria-hidden="true"><span>lun</span><span>mar</span><span>mer</span><span>jeu</span><span>ven</span><span>sam</span><span>dim</span></div>
+            <div class="cal-grid" id="cal-grid"></div>
+            <button type="button" class="link-btn" id="today-btn">Revenir à aujourd'hui</button>
+          </section>
+          <section class="card day">
+            <div class="day-head">
+              <h2 id="day-title">—</h2>
+              <button type="button" class="btn small" id="day-add">+ Ajouter</button>
+            </div>
+            <ul id="day-list" class="list"></ul>
+            <h3 class="sub">À venir</h3>
+            <ul id="next-list" class="list compact"></ul>
+          </section>
+        </div>
+      </section>
+
+      <!-- ===== Souvenirs ===== -->
+      <section class="view" id="view-souvenirs" hidden>
+        <div class="bar">
+          <input type="search" id="search" placeholder="Rechercher (nom, lieu, souvenir…)" aria-label="Rechercher une sortie">
+          <select id="search-cat" aria-label="Catégorie"><option value="">Toutes les catégories</option></select>
+        </div>
+        <p id="search-info" class="hint"></p>
+        <div id="memories"></div>
+      </section>
+
+      <!-- ===== Idées ===== -->
+      <section class="view" id="view-idees" hidden>
+        <section class="card">
+          <h2>Nos idées de sorties</h2>
+          <p class="hint">Notez ici ce que vous aimeriez faire ensemble. Le jour venu, « Planifier » la place dans l'agenda.</p>
+          <form id="idea-form" class="idea-form" novalidate>
+            <input type="text" id="idea-title" placeholder="Ex. : pique-nique au bord de l'eau" aria-label="Idée de sortie" maxlength="120">
+            <select id="idea-cat" aria-label="Catégorie de l'idée"></select>
+            <button type="submit" class="btn">Ajouter</button>
+          </form>
+          <p class="error" id="idea-error" role="alert" hidden></p>
+        </section>
+        <ul id="idea-list" class="ideas"></ul>
+      </section>
+
+      <!-- ===== Bilan ===== -->
+      <section class="view" id="view-bilan" hidden>
+        <div class="bilan-head">
+          <h2 id="bilan-title">Notre année</h2>
+          <select id="bilan-year" aria-label="Année"></select>
+        </div>
+        <div id="bilan"></div>
+      </section>
+
+      <!-- ===== Réglages ===== -->
+      <section class="view" id="view-reglages" hidden>
+        <div class="grid-2">
+          <section class="card">
+            <h2>Nous deux</h2>
+            <form id="couple-form" novalidate>
+              <div class="row2">
+                <div class="field"><label for="name1">Prénom 1</label><input type="text" id="name1" maxlength="40" autocomplete="off"></div>
+                <div class="field"><label for="name2">Prénom 2</label><input type="text" id="name2" maxlength="40" autocomplete="off"></div>
+              </div>
+              <div class="field"><label for="since">Ensemble depuis le</label><input type="date" id="since"></div>
+              <button type="submit" class="btn">Enregistrer</button>
+              <span class="saved" id="couple-saved" role="status"></span>
+            </form>
+          </section>
+          <section class="card">
+            <h2>Code de verrouillage</h2>
+            <p class="hint" id="pin-status"></p>
+            <form id="pin-form" class="pin-form" novalidate hidden>
+              <div class="field"><label for="pin-new">Nouveau code (4 à 6 chiffres)</label><input type="password" id="pin-new" inputmode="numeric" maxlength="6" autocomplete="new-password"></div>
+              <div class="field"><label for="pin-again">Confirmer le code</label><input type="password" id="pin-again" inputmode="numeric" maxlength="6" autocomplete="new-password"></div>
+              <p class="error" id="pin-error" role="alert" hidden></p>
+              <div class="btns"><button type="submit" class="btn">Enregistrer le code</button><button type="button" class="btn ghost" id="pin-cancel">Annuler</button></div>
+            </form>
+            <div class="btns" id="pin-actions"></div>
+            <p class="hint">Le code empêche une autre personne qui prend votre téléphone d'ouvrir l'application. Elle se verrouille aussi après une minute en arrière-plan. Il ne chiffre pas les données.</p>
+          </section>
+          <section class="card">
+            <h2>Sauvegarde</h2>
+            <p class="hint">Vos sorties, photos et vidéos restent sur cet appareil, dans ce navigateur : rien n'est envoyé sur internet. Téléchargez une sauvegarde de temps en temps ; elle sert aussi à tout copier sur un autre téléphone. Attention : si vous effacez les données du navigateur ou désinstallez l'application, tout ce qui n'est pas sauvegardé est perdu.</p>
+            <p class="hint" id="storage-use"></p>
+            <p class="hint" id="backup-last"></p>
+            <label class="check"><input type="checkbox" id="backup-media" checked> Inclure les photos et vidéos</label>
+            <div class="btns">
+              <button type="button" class="btn" id="backup-export">Télécharger une sauvegarde</button>
+              <label class="btn ghost file-btn">Restaurer une sauvegarde<input type="file" id="backup-import" accept=".json,application/json"></label>
+            </div>
+            <p class="hint" id="backup-progress" role="status"></p>
+            <p class="error" id="backup-error" role="alert" hidden></p>
+            <hr>
+            <button type="button" class="btn danger" id="reset-all">Tout effacer</button>
+          </section>
+          <section class="card">
+            <h2>Installer sur le téléphone</h2>
+            <p class="hint">Une fois installée, l'application s'ouvre depuis l'écran d'accueil et fonctionne sans connexion.</p>
+            <button type="button" class="btn" id="install-btn" hidden>Installer l'application</button>
+            <ul class="steps">
+              <li><b>Android (Chrome)</b> : menu ⋮ puis « Ajouter à l'écran d'accueil » ou « Installer l'application ».</li>
+              <li><b>iPhone (Safari)</b> : bouton Partager puis « Sur l'écran d'accueil ».</li>
+            </ul>
+            <p class="hint" id="offline-status"></p>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <button type="button" id="fab" class="fab" aria-label="Ajouter une sortie">+</button>
+    <footer class="foot">Nos sorties · version 1</footer>
+  </div>
+
+  <!-- ===== Fenêtre : sortie ===== -->
+  <div id="modal" class="modal" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="sheet-head">
+        <h2 id="modal-title">Nouvelle sortie</h2>
+        <button type="button" class="round" id="modal-close" aria-label="Fermer">✕</button>
+      </div>
+      <form id="sortie-form" novalidate>
+        <div class="field"><label for="f-title">Sortie</label><input type="text" id="f-title" maxlength="120" placeholder="Ex. : dîner sur la terrasse" autocomplete="off"></div>
+        <div class="row2">
+          <div class="field"><label for="f-date">Date</label><input type="date" id="f-date"></div>
+          <div class="field"><label for="f-time">Heure (facultatif)</label><input type="time" id="f-time"></div>
+        </div>
+        <div class="field"><label for="f-place">Lieu</label><input type="text" id="f-place" maxlength="120" autocomplete="off"></div>
+        <fieldset class="field">
+          <legend>Catégorie</legend>
+          <div class="chips" id="f-cats"></div>
+        </fieldset>
+        <fieldset class="field" id="f-rating-box">
+          <legend>Notre note</legend>
+          <div class="hearts" id="f-rating" role="radiogroup" aria-label="Note en cœurs"></div>
+        </fieldset>
+        <div class="field"><label for="f-cost">Dépense (FCFA)</label><input type="text" id="f-cost" inputmode="numeric" autocomplete="off" placeholder="0"></div>
+        <div class="field">
+          <span class="label">Photos et vidéos de nous</span>
+          <div class="thumbs edit" id="f-media"></div>
+          <label class="btn ghost file-btn add-media">+ Ajouter des photos ou vidéos<input type="file" id="f-files" accept="image/*,video/*" multiple></label>
+          <p class="hint" id="f-media-info" role="status"></p>
+        </div>
+        <div class="field"><label for="f-note">Souvenir</label><textarea id="f-note" rows="4" maxlength="4000" placeholder="Ce qu'on a aimé, ce qu'on a mangé, un fou rire…"></textarea></div>
+        <p class="error" id="form-error" role="alert" hidden></p>
+        <div class="btns end">
+          <button type="button" class="btn danger ghost" id="f-delete" hidden>Supprimer</button>
+          <button type="button" class="btn ghost" id="f-cancel">Annuler</button>
+          <button type="submit" class="btn">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== Visionneuse photos / vidéos ===== -->
+  <div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-label="Photos et vidéos">
+    <div class="viewer-top">
+      <span id="viewer-count"></span>
+      <button type="button" class="round light" id="viewer-close" aria-label="Fermer">✕</button>
+    </div>
+    <div class="viewer-stage" id="viewer-stage"></div>
+    <button type="button" class="round light viewer-nav prev" id="viewer-prev" aria-label="Précédente">‹</button>
+    <button type="button" class="round light viewer-nav next" id="viewer-next" aria-label="Suivante">›</button>
+  </div>
+
+  <!-- ===== Fenêtre : confirmation ===== -->
+  <div id="confirm" class="modal" hidden>
+    <div class="sheet small" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text">
+      <p id="confirm-text"></p>
+      <div class="btns end">
+        <button type="button" class="btn ghost" id="confirm-no">Annuler</button>
+        <button type="button" class="btn danger" id="confirm-yes">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo" class="link-btn" hidden>Annuler</button></div>
+
+  <script src="core.js?v=1"></script>
+  <script src="media.js?v=1"></script>
+  <script src="lock.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>

@@ -1,12 +1,13 @@
 # Applications N&N Groupe
 
-Ce dépôt contient deux applications web indépendantes, qui partagent le logo et les icônes de `assets/` :
+Ce dépôt contient plusieurs applications web indépendantes. Les applications N&N partagent le logo et les icônes de `assets/` :
 
 | Application | Adresse | Rôle |
 |---|---|---|
 | Simulateur de prêt N&N Investissement | `index.html` (racine) | Calcul d'un prêt de courte durée |
 | **N&N Suivi** | `suivi/index.html` | Suivi des dépenses, épargne et investissements réguliers |
 | **N&N Calendrier** | `calendrier/index.html` | Agenda de N&N Groupe : rendez-vous, réunions, échéances, rappels |
+| **Nos sorties** | `sorties/index.html` | Agenda personnel des sorties en couple, avec photos et vidéos |
 
 ---
 
@@ -60,6 +61,32 @@ Fichiers : `calendrier/core.js` (dates, répétitions, rappels, export ; testés
 
 ---
 
+# Nos sorties
+
+Agenda personnel des sorties à deux, en français, utilisable sur téléphone (installable sur l'écran d'accueil, **fonctionne hors ligne**) et sur ordinateur.
+
+Adresse : https://roly-12.github.io/nn-simulator/sorties/
+
+- **Agenda** du mois : chaque jour avec une sortie porte un cœur ; prochaine sortie (« Dans 3 jours ») et dernière sortie (« Il y a 5 jours ») en haut
+- Pour chaque sortie : nom, date, heure, lieu, **catégorie** (restaurant, cinéma, balade, soirée, expo / concert, voyage, sport, soirée à la maison, autre), **note en cœurs**, dépense en FCFA, souvenir écrit
+- **Photos et vidéos** pour chaque sortie : choisies depuis la galerie du téléphone, gardées sur l'appareil (IndexedDB), photos réduites à 1600 px pour économiser la place, vidéos gardées telles quelles ; visionneuse plein écran (glisser pour passer à la suivante)
+- **Souvenirs** : toutes les sorties passées par mois, avec recherche sans tenir compte des accents et filtre par catégorie
+- **Idées** de sorties à faire, à « Planifier » d'un geste
+- **Bilan** de l'année : nombre de sorties, note moyenne, photos et vidéos, dépenses, mois par mois, catégorie préférée, plus belle sortie
+- **Nous deux** : prénoms et date de début (« ensemble depuis 2 ans, 9 mois et 7 jours »)
+- **Code PIN** propre à l'application ; **sauvegarde / restauration** dans un fichier, photos et vidéos comprises (une ligne par fichier, lue par morceaux pour supporter les grosses sauvegardes). Rien n'est envoyé sur internet.
+
+| Fichier | Rôle |
+|---|---|
+| `sorties/core.js` | Calculs (fonctions pures, testées dans `test/sorties.test.js`) |
+| `sorties/media.js` | Photos et vidéos : stockage IndexedDB, réduction, miniatures, sauvegarde |
+| `sorties/lock.js` | Code PIN (repris de N&N Suivi) |
+| `sorties/app.js` | Interface |
+| `sorties/sw.js` | Hors ligne. **Changer `VERSION` (et les `?v=` de `index.html`) à chaque mise à jour** |
+| `sorties/index.html`, `sorties/style.css`, `sorties/manifest.webmanifest`, `sorties/icons/` | Page, mise en forme, installation, icônes |
+
+---
+
 # Simulateur de prêt — N&N Investissement
 
 Simulateur de prêt simple pour N&N Investissement, filiale de N&N Groupe.
@@ -101,5 +128,7 @@ node --test
 | `test/loan.test.js` | Tests des calculs |
 | `suivi/` | Application N&N Suivi (voir plus haut) |
 | `test/suivi.test.js` | Tests de N&N Suivi |
+| `sorties/` | Application Nos sorties (voir plus haut) |
+| `test/sorties.test.js` | Tests de Nos sorties |
 
 > Simulation indicative, sans valeur contractuelle.
