@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <!-- ===== Écran de verrouillage ===== -->
@@ -42,6 +42,7 @@
           <h1>Nos sorties</h1>
           <p id="together" class="top-sub">L'agenda de nos moments à deux</p>
         </div>
+        <button type="button" id="sync-pill" class="sync-pill" hidden><i></i><span id="sync-pill-text"></span></button>
         <button type="button" id="lock-btn" class="round light" aria-label="Verrouiller l'application" title="Verrouiller" hidden>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
         </button>
@@ -133,8 +134,12 @@
               <span class="saved" id="couple-saved" role="status"></span>
             </form>
           </section>
+          <section class="card" id="sync-card">
+            <h2>Synchronisation en direct</h2>
+            <div id="sync-box"></div>
+          </section>
           <section class="card">
-            <h2>À deux, sur deux téléphones</h2>
+            <h2>Échanger par fichier (sans compte)</h2>
             <p class="hint">Chacun installe Nos sorties sur son téléphone. Pour avoir les mêmes sorties, envoyez-vous le fichier de temps en temps : celui qui le reçoit l'ouvre avec « Recevoir ses sorties ». Les sorties sont ajoutées aux siennes, rien n'est effacé en bloc : pour une même sortie, la dernière modification gagne, et une sortie supprimée par l'un disparaît aussi chez l'autre.</p>
             <label class="check"><input type="checkbox" id="share-media" checked> Avec les photos et vidéos</label>
             <div class="btns">
@@ -186,7 +191,7 @@
     </main>
 
     <button type="button" id="fab" class="fab" aria-label="Ajouter une sortie">+</button>
-    <footer class="foot">Nos sorties · version 2</footer>
+    <footer class="foot">Nos sorties · version 3</footer>
   </div>
 
   <!-- ===== Fenêtre : sortie ===== -->
@@ -253,9 +258,12 @@
 
   <div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo" class="link-btn" hidden>Annuler</button></div>
 
-  <script src="core.js?v=2"></script>
-  <script src="media.js?v=2"></script>
-  <script src="lock.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="config.js?v=3"></script>
+  <script src="vendor/supabase-2.119.2.js"></script>
+  <script src="core.js?v=3"></script>
+  <script src="media.js?v=3"></script>
+  <script src="sync.js?v=3"></script>
+  <script src="lock.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

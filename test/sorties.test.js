@@ -110,3 +110,27 @@ test('échange à deux : fusion sans rien perdre, suppressions suivies', () => {
   // la sauvegarde transporte les suppressions
   assert.deepStrictEqual(S.readBackup(S.makeBackup(moi, 0)).deleted, [{ id: 'z', at: 50 }]);
 });
+
+test('synchronisation en direct : une modification reçue ne remplace que plus ancien', () => {
+  const d = { sorties: [Object.assign(S.cleanSortie(base({ id: 'a', title: 'Plage' })), { updated: 100 })], idees: [], deleted: [], settings: { names: ['', ''], since: '' } };
+  assert.strictEqual(S.applyRemote(d, { id: 'a', kind: 'sortie', data: { title: 'Ancien', date: '2026-12-01' }, updated: 50 }), false);
+  assert.strictEqual(S.applyRemote(d, { id: 'a', kind: 'sortie', data: { title: 'Plage au soleil', date: '2026-12-01', media: ['m1'], mt: { m1: 'v', x: 'bad' } }, updated: 150 }), true);
+  assert.strictEqual(d.sorties[0].title, 'Plage au soleil');
+  assert.strictEqual(d.sorties[0].updated, 150);
+  assert.deepStrictEqual(d.sorties[0].mt, { m1: 'v' });
+  assert.strictEqual(S.applyRemote(d, { id: 'b', kind: 'sortie', data: { title: 'Ciné', date: '2026-12-02' }, updated: 10 }), true);
+  assert.strictEqual(d.sorties.length, 2);
+  // suppression reçue
+  assert.strictEqual(S.applyRemote(d, { id: 'b', kind: 'sortie', data: null, updated: 20, deleted: true }), true);
+  assert.deepStrictEqual(d.sorties.map((s) => s.id), ['a']);
+  // une ancienne version de la sortie supprimée ne revient pas
+  assert.strictEqual(S.applyRemote(d, { id: 'b', kind: 'sortie', data: { title: 'Ciné', date: '2026-12-02' }, updated: 15 }), false);
+  // données invalides ignorées
+  assert.strictEqual(S.applyRemote(d, { id: 'c', kind: 'sortie', data: { title: '' }, updated: 99 }), false);
+  // idées et réglages
+  assert.strictEqual(S.applyRemote(d, { id: 'i', kind: 'idee', data: { title: 'Zoo' }, updated: 5 }), true);
+  assert.strictEqual(S.applyRemote(d, { id: 'settings', kind: 'settings', data: { names: ['Awa', 'Kofi'], since: '2024-01-01' }, updated: 7 }), true);
+  assert.deepStrictEqual(d.settings.names, ['Awa', 'Kofi']);
+  assert.strictEqual(S.applyRemote(d, { id: 'settings', kind: 'settings', data: { names: ['?', '?'] }, updated: 6 }), false);
+  assert.deepStrictEqual(S.toRow('settings', d.settings), { id: 'settings', kind: 'settings', data: d.settings, updated: 7, deleted: false });
+});

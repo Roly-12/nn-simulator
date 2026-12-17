@@ -1,7 +1,7 @@
 /* Nos sorties — interface */
 (function () {
   'use strict';
-  var S = window.Sorties, M = window.Media, L = window.SuiviLock;
+  var S = window.Sorties, M = window.Media, L = window.SuiviLock, Y = window.Sync;
   var KEY = 'nos-sorties-data', UI_KEY = 'nos-sorties-ui';
   var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   var MOIS_C = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -306,7 +306,7 @@
             data.idees.splice(i, 1); save(); renderIdeas();
             var undone = false;
             toast('Idée supprimée', function () { undone = true; data.idees.splice(i, 0, idea); save(); renderIdeas(); },
-              function () { if (!undone) { forget(idea.id); save(); } });
+              function () { if (!undone) { forget(idea.id); save(); Y.queueDelete('idee', idea.id); } });
           } }, 'Supprimer')
         ])
       ]));
@@ -370,6 +370,7 @@
     $('since').value = st.since || '';
     $('since').max = today();
     renderPin();
+    renderSync();
     $('backup-last').textContent = data.lastBackup ? 'Dernière sauvegarde : ' + shortDate(S.toISO(new Date(data.lastBackup))) + '.' : 'Aucune sauvegarde pour l\'instant.';
     var n = data.sorties.reduce(function (t, s) { return t + (s.media ? s.media.length : 0); }, 0);
     $('storage-use').textContent = plural(data.sorties.length, 'sortie', 'sorties') + ', ' + plural(n, 'photo ou vidéo', 'photos et vidéos') + '.';
@@ -553,7 +554,7 @@
       rec = S.cleanSortie({
         id: form.id, title: $('f-title').value, date: $('f-date').value, time: $('f-time').value, place: $('f-place').value,
         cat: form.cat, rating: form.rating, cost: $('f-cost').value, note: $('f-note').value, media: form.media,
-        created: form.original ? form.original.created : null
+        created: form.original ? form.original.created : null, mt: form.original ? form.original.mt : null
       });
     } catch (e) {
       $('form-error').textContent = e.message; $('form-error').hidden = false; return;
@@ -561,9 +562,12 @@
     var isNew = !form.original;
     if (isNew) data.sorties.push(rec);
     else data.sorties[data.sorties.indexOf(form.original)] = rec;
-    if (form.ideaId) { data.idees = data.idees.filter(function (i) { return i.id !== form.ideaId; }); forget(form.ideaId); }
+    if (form.ideaId) { data.idees = data.idees.filter(function (i) { return i.id !== form.ideaId; }); forget(form.ideaId); Y.queueDelete('idee', form.ideaId); }
     M.delMany(form.removed); forgetThumbs(form.removed);
     save();
+    Y.queueMediaDelete(form.removed);
+    Y.queueMedia(form.added);
+    Y.queue('sortie', rec);
     form.added = [];
     closeSortie(false);
     ui.sel = rec.date;
@@ -585,7 +589,7 @@
       data.sorties.splice(i, 0, orig); save(); refresh();
       M.delMany(added); forgetThumbs(added);
     }, function () {
-      if (!undone) { M.delMany(all); forgetThumbs(all); forget(orig.id); save(); }
+      if (!undone) { M.delMany(all); forgetThumbs(all); forget(orig.id); save(); Y.queueDelete('sortie', orig.id); Y.queueMediaDelete(all); }
     });
   }
 
@@ -606,12 +610,17 @@
     $('viewer-prev').hidden = $('viewer-next').hidden = n < 2;
     var id = viewer.ids[viewer.i];
     M.get(id).then(function (r) {
+      if (r && r.blob) return r;
+      stage.appendChild(h('p', null, r && r.type === 'video' ? 'Téléchargement de la vidéo…' : 'Téléchargement…'));
+      return Y.ensureMedia(id);
+    }).then(function (r) {
       if (viewer.ids[viewer.i] !== id || $('viewer').hidden) return;
-      if (!r) { stage.appendChild(h('p', null, 'Ce fichier n\'est plus disponible.')); return; }
+      clear(stage);
+      if (!r || !r.blob) { stage.appendChild(h('p', null, 'Ce fichier n\'est pas encore arrivé. Réessayez quand l\'autre téléphone aura une connexion.')); return; }
       viewer.url = URL.createObjectURL(r.blob);
       if (r.type === 'video') stage.appendChild(h('video', { src: viewer.url, controls: true, playsInline: true, preload: 'metadata' }));
       else stage.appendChild(h('img', { src: viewer.url, alt: r.name || 'Photo' }));
-    })['catch'](function () { stage.appendChild(h('p', null, 'Impossible d\'afficher ce fichier.')); });
+    })['catch'](function (e) { clear(stage); stage.appendChild(h('p', null, 'Impossible d\'afficher ce fichier' + (e && e.message ? ' : ' + e.message : '.'))); });
   }
   function stepViewer(d) {
     var n = viewer.ids.length; if (n < 2) return;
@@ -635,7 +644,7 @@
     var ids = {};
     data.sorties.forEach(function (s) { (s.media || []).forEach(function (id) { ids[id] = 1; }); });
     var p = withMedia ? M.each(function (rec, i, n) {
-      if (!ids[rec.id]) return null;
+      if (!ids[rec.id] || !rec.blob) return null;
       prog.textContent = 'Préparation : ' + i + ' / ' + n + '…';
       return M.toLine(rec).then(function (line) { parts.push('\n', line); count += 1; bytes += line.length; });
     })['catch'](function () { /* pas de photos lisibles */ }) : Promise.resolve();
@@ -690,6 +699,7 @@
           forgetThumbs(Object.keys(thumbUrls));
           data.sorties = header.sorties; data.idees = header.idees; data.settings = header.settings; data.deleted = header.deleted;
           save(); refresh();
+          if (Y.active()) Y.pushAll();
           prog.textContent = 'Sauvegarde restaurée : ' + plural(header.sorties.length, 'sortie', 'sorties') + ', ' + plural(count, 'photo ou vidéo', 'photos et vidéos') + (bad ? ' (' + bad + ' illisible' + (bad > 1 ? 's' : '') + ')' : '') + '.';
         })['catch'](function (e) {
           prog.textContent = '';
@@ -726,6 +736,7 @@
           if (!form) { M.delMany(unused); forgetThumbs(unused); }
           data.sorties = merged.sorties; data.idees = merged.idees; data.deleted = merged.deleted; data.settings = merged.settings;
           save(); refresh();
+          if (Y.active()) Y.pushAll();
           var bits = [];
           if (merged.added) bits.push(plural(merged.added, 'nouvelle sortie', 'nouvelles sorties'));
           if (merged.changed) bits.push(plural(merged.changed, 'sortie mise à jour', 'sorties mises à jour'));
@@ -738,6 +749,7 @@
   }
 
   function resetAll(then) {
+    if (Y.active()) Y.signOut();
     data = { sorties: [], idees: [], settings: { names: ['', ''], since: '' }, deleted: [], lastBackup: 0 };
     save();
     forgetThumbs(Object.keys(thumbUrls));
@@ -777,9 +789,11 @@
   $('idea-form').addEventListener('submit', function (e) {
     e.preventDefault();
     try {
-      data.idees.push(S.cleanIdee({ title: $('idea-title').value, cat: ic.value }));
+      var idea = S.cleanIdee({ title: $('idea-title').value, cat: ic.value });
+      data.idees.push(idea);
       $('idea-title').value = ''; $('idea-error').hidden = true;
       save(); renderIdeas();
+      Y.queue('idee', idea);
     } catch (er) { $('idea-error').textContent = er.message; $('idea-error').hidden = false; }
   });
 
@@ -788,8 +802,9 @@
   $('couple-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var since = $('since').value;
-    data.settings = { names: [$('name1').value.trim().slice(0, 40), $('name2').value.trim().slice(0, 40)], since: S.isISO(since) && since <= today() ? since : '' };
+    data.settings = { names: [$('name1').value.trim().slice(0, 40), $('name2').value.trim().slice(0, 40)], since: S.isISO(since) && since <= today() ? since : '', updated: Date.now() };
     save(); renderHeader();
+    Y.queue('settings', data.settings);
     $('couple-saved').textContent = 'Enregistré';
     setTimeout(function () { $('couple-saved').textContent = ''; }, 2000);
   });
@@ -805,13 +820,15 @@
   });
   $('pin-cancel').addEventListener('click', function () { $('pin-form').hidden = true; renderPin(); });
   $('lock-btn').addEventListener('click', function () { L.lockNow(); });
+  $('sync-pill').addEventListener('click', function () { show('reglages'); var c = $('sync-card'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); });
 
   $('backup-export').addEventListener('click', function () { exportBackup(false); });
   $('share-send').addEventListener('click', function () { exportBackup(true); });
   $('share-receive').addEventListener('change', function () { var f = this.files[0]; this.value = ''; if (f) receiveShared(f); });
   $('backup-import').addEventListener('change', function () { var f = this.files[0]; this.value = ''; if (f) importBackup(f); });
   $('reset-all').addEventListener('click', function () {
-    ask('Effacer toutes les sorties, idées, photos et vidéos de cet appareil ? Cette action est définitive.', 'Tout effacer', function () { resetAll(function () { toast('Tout a été effacé'); }); });
+    ask(Y.active() ? 'Effacer toutes les sorties, idées, photos et vidéos de cet appareil ? Ce téléphone sera aussi déconnecté de votre espace partagé ; ce qui est en ligne reste, pour vous deux.'
+      : 'Effacer toutes les sorties, idées, photos et vidéos de cet appareil ? Cette action est définitive.', 'Tout effacer', function () { resetAll(function () { toast('Tout a été effacé'); }); });
   });
 
   $('confirm-no').addEventListener('click', function () { $('confirm').hidden = true; askYes = null; });
@@ -859,15 +876,120 @@
     if (!document.hidden && today() !== shownDay) { shownDay = today(); refresh(); }
   });
 
+  // ---------- Synchronisation en direct ----------
+
+  var SYNC_LABEL = { live: 'En direct', connecting: 'Synchronisation…', offline: 'Hors ligne', error: 'Synchronisation en pause' };
+  function renderSyncPill() {
+    var i = Y.info(), pill = $('sync-pill');
+    var on = !!SYNC_LABEL[i.status];
+    pill.hidden = !on;
+    if (!on) return;
+    pill.className = 'sync-pill ' + i.status;
+    $('sync-pill-text').textContent = SYNC_LABEL[i.status] + (i.status === 'offline' && i.pending ? ' · ' + i.pending + ' en attente' : '');
+    pill.title = i.detail || SYNC_LABEL[i.status];
+  }
+
+  function renderSync() {
+    var i = Y.info(), box = clear($('sync-box'));
+    var c = Y.config();
+    function field(id, label, type, value, extra) {
+      return h('div', { className: 'field' }, [h('label', { htmlFor: id }, label), h('input', Object.assign({ type: type, id: id, value: value || '', autocomplete: 'off', autocapitalize: 'off', spellcheck: false }, extra || {}))]);
+    }
+    function msg(text, err) { var m = $('sync-msg'); m.textContent = text || ''; m.className = err ? 'error' : 'hint'; }
+    function busy(btn, p) {
+      btn.disabled = true; msg('');
+      return p.then(function (r) { btn.disabled = false; renderSync(); return r; }, function (e) { btn.disabled = false; msg(Y.error(e), true); });
+    }
+    var desc = h('p', { className: 'hint' });
+    box.appendChild(desc);
+    if (!i.configured) {
+      desc.textContent = 'Pour que vos deux téléphones partagent les mêmes sorties en direct, l\'application a besoin d\'un espace en ligne gratuit (Supabase). Une seule personne le crée, une seule fois ; les étapes sont dans le fichier « sorties/SYNCHRO.md » du projet. Collez ensuite ici l\'adresse et la clé publique du projet, sur les deux téléphones.';
+      box.appendChild(field('cloud-url', 'Adresse du projet (Project URL)', 'url', c.url, { placeholder: 'https://xxxx.supabase.co' }));
+      box.appendChild(field('cloud-key', 'Clé publique (anon / publishable key)', 'text', c.key));
+      var b0 = h('button', { type: 'button', className: 'btn' }, 'Enregistrer');
+      b0.addEventListener('click', function () {
+        var u = $('cloud-url').value.trim(), k = $('cloud-key').value.trim();
+        if (!/^https:\/\/[\w.-]+$/.test(u.replace(/\/+$/, '')) || k.length < 20) { msg('Vérifiez l\'adresse (https://…supabase.co) et la clé.', true); return; }
+        busy(b0, Y.setConfig(u, k));
+      });
+      box.appendChild(h('div', { className: 'btns' }, b0));
+    } else if (i.status === 'login') {
+      desc.textContent = 'Chacun se connecte avec son propre compte (e-mail et mot de passe), sur son téléphone. La première fois, choisissez « Créer un compte ».';
+      box.appendChild(field('sync-email', 'E-mail', 'email', '', { autocomplete: 'email', inputMode: 'email' }));
+      box.appendChild(field('sync-pass', 'Mot de passe (6 caractères au moins)', 'password', '', { autocomplete: 'current-password' }));
+      var b1 = h('button', { type: 'button', className: 'btn' }, 'Se connecter');
+      var b2 = h('button', { type: 'button', className: 'btn ghost' }, 'Créer un compte');
+      b1.addEventListener('click', function () { busy(b1, Y.signIn($('sync-email').value.trim(), $('sync-pass').value)); });
+      b2.addEventListener('click', function () {
+        var e = $('sync-email').value.trim(), pw = $('sync-pass').value;
+        if (pw.length < 6) { msg('Le mot de passe doit faire au moins 6 caractères.', true); return; }
+        busy(b2, Y.signUp(e, pw)).then(function (r) { if (r === 'confirm') msg('Compte créé. Ouvrez l\'e-mail de confirmation, touchez le lien, puis revenez ici et appuyez sur « Se connecter ».'); });
+      });
+      box.appendChild(h('div', { className: 'btns' }, [b1, b2]));
+    } else if (i.status === 'space') {
+      desc.textContent = 'Connecté·e : ' + i.email + '. L\'un de vous crée votre espace et donne le code à l\'autre, qui le saisit pour le rejoindre. Les sorties déjà notées sur chaque téléphone sont mises en commun.';
+      var b3 = h('button', { type: 'button', className: 'btn' }, 'Créer notre espace');
+      b3.addEventListener('click', function () { busy(b3, Y.createSpace()); });
+      box.appendChild(h('div', { className: 'btns' }, b3));
+      box.appendChild(h('hr'));
+      box.appendChild(field('sync-code', 'Code reçu de l\'autre', 'text', '', { maxLength: 6, placeholder: 'Ex. : 7K2D9F', style: 'text-transform:uppercase' }));
+      var b4 = h('button', { type: 'button', className: 'btn ghost' }, 'Rejoindre son espace');
+      b4.addEventListener('click', function () { busy(b4, Y.joinSpace($('sync-code').value)); });
+      var b5 = h('button', { type: 'button', className: 'link-btn' }, 'Se déconnecter');
+      b5.addEventListener('click', function () { busy(b5, Y.signOut()); });
+      box.appendChild(h('div', { className: 'btns' }, [b4, b5]));
+    } else {
+      desc.textContent = 'Vos sorties, idées, photos et vidéos se mettent à jour en direct sur vos deux téléphones. Sans connexion, l\'application marche normalement et envoie tout au retour du réseau. Les vidéos de plus de 50 Mo restent sur le téléphone qui les a prises.';
+      box.appendChild(h('div', { className: 'code-box' }, [h('span', null, 'Code de votre espace'), h('b', null, i.code || '—')]));
+      box.appendChild(h('p', { className: 'hint' }, 'Connecté·e : ' + (i.email || '') + '. ' + (SYNC_LABEL[i.status] || '') + (i.detail ? ' · ' + i.detail : '') + '.'));
+      var b6 = h('button', { type: 'button', className: 'btn ghost' }, 'Se déconnecter');
+      b6.addEventListener('click', function () {
+        ask('Déconnecter ce téléphone ? Vos sorties restent ici, mais ne se mettront plus à jour avec l\'autre téléphone jusqu\'à la prochaine connexion.', 'Se déconnecter', function () { busy(b6, Y.signOut()); });
+      });
+      box.appendChild(h('div', { className: 'btns' }, b6));
+    }
+    box.appendChild(h('p', { id: 'sync-msg', className: 'hint', role: 'status' }));
+  }
+
+  /** Photos et vidéos qui ne servent plus à aucune sortie (après une suppression reçue de l'autre). */
+  function cleanupMedia() {
+    if (form) return;
+    var keep = {};
+    data.sorties.forEach(function (x) { (x.media || []).forEach(function (id) { keep[id] = 1; }); });
+    M.keys().then(function (have) {
+      if (form) return;
+      var unused = have.filter(function (id) { return !keep[id]; });
+      if (unused.length) { M.delMany(unused); forgetThumbs(unused); }
+    })['catch'](function () { /* rien */ });
+  }
+
+  var syncRefresh = null;
+  Y.onChange(function () {
+    renderSyncPill();
+    if (ui.view === 'reglages' && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#sync-box input'))) {
+      clearTimeout(syncRefresh); syncRefresh = setTimeout(renderSync, 50);
+    }
+  });
+
   // ---------- Démarrage ----------
 
-  var started = false;
+  var started = false, mediaRefresh = null;
   L.init(function () {
     if (started) return;
     started = true;
     $('storage-warning').hidden = storageOk;
     renderHeader();
     show(ui.view);
+    Y.init({
+      data: function () { return data; },
+      save: save,
+      changed: function () { refresh(); cleanupMedia(); },
+      mediaArrived: function (id) {
+        forgetThumbs([id]);
+        clearTimeout(mediaRefresh);
+        mediaRefresh = setTimeout(function () { if (!form && $('viewer').hidden) refresh(); }, 400);
+      }
+    });
   }, function () {
     ask('Code oublié : pour protéger vos souvenirs, le code ne peut être supprimé qu\'en effaçant toutes les données de l\'application sur cet appareil (sorties, photos, vidéos). Si vous avez une sauvegarde, vous pourrez la restaurer ensuite. Tout effacer ?', 'Tout effacer', function () {
       resetAll(function () { L.disable(); location.reload(); });

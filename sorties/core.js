@@ -71,6 +71,7 @@
       cost: Math.round(cost),
       note: String(s.note || '').trim().slice(0, 4000),
       media: Array.isArray(s.media) ? s.media.filter(function (m) { return typeof m === 'string' && m; }).slice(0, 500) : [],
+      mt: s.mt ? cleanTypes(s.mt) : undefined,
       created: s.created || Date.now(),
       updated: Date.now()
     };
@@ -231,6 +232,63 @@
     };
   }
 
+  // ---------- Synchronisation en direct ----------
+
+  function stampOf(kind, x) { return x ? (Number(x.updated) || Number(x.created) || 0) : 0; }
+
+  /** Ligne à envoyer au serveur pour un élément local. */
+  function toRow(kind, x) {
+    return { id: kind === 'settings' ? 'settings' : x.id, kind: kind, data: x, updated: stampOf(kind, x) || Date.now(), deleted: false };
+  }
+
+  /**
+   * Applique une ligne reçue du serveur ({ id, kind, data, updated, deleted }) à nos données, si elle est plus récente.
+   * Renvoie true si quelque chose a changé.
+   */
+  function applyRemote(data, row) {
+    if (!row || !row.id || !row.kind) return false;
+    var up = Number(row.updated) || 0;
+    if (row.kind === 'settings') {
+      if (row.deleted || !row.data) return false;
+      var cur = data.settings || {};
+      if (up <= stampOf('settings', cur)) return false;
+      var st = row.data;
+      data.settings = { names: [String((st.names || [])[0] || '').slice(0, 40), String((st.names || [])[1] || '').slice(0, 40)], since: isISO(st.since) ? st.since : '', updated: up };
+      return true;
+    }
+    var key = row.kind === 'sortie' ? 'sorties' : row.kind === 'idee' ? 'idees' : null;
+    if (!key) return false;
+    var list = data[key], idx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].id === row.id) { idx = i; break; }
+    var local = idx >= 0 ? list[idx] : null;
+    if (row.deleted) {
+      data.deleted = (data.deleted || []).filter(function (d) { return d.id !== row.id; });
+      data.deleted.unshift({ id: row.id, at: up });
+      if (!local || stampOf(row.kind, local) > up) return false;
+      list.splice(idx, 1);
+      return true;
+    }
+    if (local && stampOf(row.kind, local) >= up) return false;
+    var tomb = (data.deleted || []).filter(function (d) { return d.id === row.id; })[0];
+    if (tomb && tomb.at >= up) return false;
+    var clean;
+    try {
+      clean = row.kind === 'sortie' ? cleanSortie(row.data) : cleanIdee(row.data);
+    } catch (e) { return false; }
+    clean.id = row.id;
+    if (row.kind === 'sortie') { clean.updated = up; if (row.data.mt) clean.mt = cleanTypes(row.data.mt); }
+    else clean.created = up;
+    if (idx >= 0) list[idx] = clean; else list.push(clean);
+    return true;
+  }
+
+  /** Types des photos et vidéos d'une sortie ({ id: 'v' } pour une vidéo), utile pour les télécharger. */
+  function cleanTypes(mt) {
+    var out = {};
+    if (mt && typeof mt === 'object') Object.keys(mt).slice(0, 500).forEach(function (k) { if (mt[k] === 'v' || mt[k] === 'i') out[k] = mt[k]; });
+    return out;
+  }
+
   /** Taille lisible : 1,2 Mo */
   function sizeLabel(bytes) {
     var n = Number(bytes) || 0;
@@ -263,7 +321,8 @@
     monthGrid: monthGrid, cleanSortie: cleanSortie, cleanIdee: cleanIdee, byDate: byDate, onDay: onDay,
     upcoming: upcoming, past: past, search: search, fold: fold, catOf: catOf, catLabel: catLabel,
     stats: stats, years: years, readBackup: readBackup, makeBackup: makeBackup, together: together, uid: uid,
-    sizeLabel: sizeLabel, fitSize: fitSize, readMediaLine: readMediaLine, mergeData: mergeData
+    sizeLabel: sizeLabel, fitSize: fitSize, readMediaLine: readMediaLine, mergeData: mergeData,
+    toRow: toRow, applyRemote: applyRemote, cleanTypes: cleanTypes
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Sorties = api;
