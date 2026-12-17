@@ -565,8 +565,6 @@
     if (form.ideaId) { data.idees = data.idees.filter(function (i) { return i.id !== form.ideaId; }); forget(form.ideaId); Y.queueDelete('idee', form.ideaId); }
     M.delMany(form.removed); forgetThumbs(form.removed);
     save();
-    Y.queueMediaDelete(form.removed);
-    Y.queueMedia(form.added);
     Y.queue('sortie', rec);
     form.added = [];
     closeSortie(false);
@@ -589,7 +587,7 @@
       data.sorties.splice(i, 0, orig); save(); refresh();
       M.delMany(added); forgetThumbs(added);
     }, function () {
-      if (!undone) { M.delMany(all); forgetThumbs(all); forget(orig.id); save(); Y.queueDelete('sortie', orig.id); Y.queueMediaDelete(all); }
+      if (!undone) { M.delMany(all); forgetThumbs(all); forget(orig.id); save(); Y.queueDelete('sortie', orig.id); }
     });
   }
 
@@ -610,13 +608,9 @@
     $('viewer-prev').hidden = $('viewer-next').hidden = n < 2;
     var id = viewer.ids[viewer.i];
     M.get(id).then(function (r) {
-      if (r && r.blob) return r;
-      stage.appendChild(h('p', null, r && r.type === 'video' ? 'Téléchargement de la vidéo…' : 'Téléchargement…'));
-      return Y.ensureMedia(id);
-    }).then(function (r) {
       if (viewer.ids[viewer.i] !== id || $('viewer').hidden) return;
       clear(stage);
-      if (!r || !r.blob) { stage.appendChild(h('p', null, 'Ce fichier n\'est pas encore arrivé. Réessayez quand l\'autre téléphone aura une connexion.')); return; }
+      if (!r || !r.blob) { stage.appendChild(h('p', null, 'Ce fichier n\'est plus disponible.')); return; }
       viewer.url = URL.createObjectURL(r.blob);
       if (r.type === 'video') stage.appendChild(h('video', { src: viewer.url, controls: true, playsInline: true, preload: 'metadata' }));
       else stage.appendChild(h('img', { src: viewer.url, alt: r.name || 'Photo' }));
@@ -903,7 +897,7 @@
     var desc = h('p', { className: 'hint' });
     box.appendChild(desc);
     if (!i.configured) {
-      desc.textContent = 'Pour que vos deux téléphones partagent les mêmes sorties en direct, l\'application a besoin d\'un espace en ligne gratuit (Supabase). Une seule personne le crée, une seule fois ; les étapes sont dans le fichier « sorties/SYNCHRO.md » du projet. Collez ensuite ici l\'adresse et la clé publique du projet, sur les deux téléphones.';
+      desc.textContent = 'Pour que vos deux téléphones partagent les mêmes sorties en direct (le texte seulement : les photos et vidéos restent sur chaque téléphone), l\'application a besoin d\'un espace en ligne gratuit (Supabase). Une seule personne le crée, une seule fois ; les étapes sont dans le fichier « sorties/SYNCHRO.md » du projet. Collez ensuite ici l\'adresse et la clé publique du projet, sur les deux téléphones.';
       box.appendChild(field('cloud-url', 'Adresse du projet (Project URL)', 'url', c.url, { placeholder: 'https://xxxx.supabase.co' }));
       box.appendChild(field('cloud-key', 'Clé publique (anon / publishable key)', 'text', c.key));
       var b0 = h('button', { type: 'button', className: 'btn' }, 'Enregistrer');
@@ -939,7 +933,7 @@
       b5.addEventListener('click', function () { busy(b5, Y.signOut()); });
       box.appendChild(h('div', { className: 'btns' }, [b4, b5]));
     } else {
-      desc.textContent = 'Vos sorties, idées, photos et vidéos se mettent à jour en direct sur vos deux téléphones. Sans connexion, l\'application marche normalement et envoie tout au retour du réseau. Les vidéos de plus de 50 Mo restent sur le téléphone qui les a prises.';
+      desc.textContent = 'Vos sorties, idées et prénoms se mettent à jour en direct sur vos deux téléphones. Les photos et vidéos, elles, ne vont jamais sur internet : chacun garde les siennes sur son téléphone. Sans connexion, l\'application marche normalement et envoie tout au retour du réseau.';
       box.appendChild(h('div', { className: 'code-box' }, [h('span', null, 'Code de votre espace'), h('b', null, i.code || '—')]));
       box.appendChild(h('p', { className: 'hint' }, 'Connecté·e : ' + (i.email || '') + '. ' + (SYNC_LABEL[i.status] || '') + (i.detail ? ' · ' + i.detail : '') + '.'));
       var b6 = h('button', { type: 'button', className: 'btn ghost' }, 'Se déconnecter');
@@ -973,7 +967,7 @@
 
   // ---------- Démarrage ----------
 
-  var started = false, mediaRefresh = null;
+  var started = false;
   L.init(function () {
     if (started) return;
     started = true;
@@ -983,12 +977,7 @@
     Y.init({
       data: function () { return data; },
       save: save,
-      changed: function () { refresh(); cleanupMedia(); },
-      mediaArrived: function (id) {
-        forgetThumbs([id]);
-        clearTimeout(mediaRefresh);
-        mediaRefresh = setTimeout(function () { if (!form && $('viewer').hidden) refresh(); }, 400);
-      }
+      changed: function () { refresh(); cleanupMedia(); }
     });
   }, function () {
     ask('Code oublié : pour protéger vos souvenirs, le code ne peut être supprimé qu\'en effaçant toutes les données de l\'application sur cet appareil (sorties, photos, vidéos). Si vous avez une sauvegarde, vous pourrez la restaurer ensuite. Tout effacer ?', 'Tout effacer', function () {

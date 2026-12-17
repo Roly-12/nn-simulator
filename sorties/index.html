@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <!-- ===== Écran de verrouillage ===== -->
@@ -141,7 +141,7 @@
           <section class="card">
             <h2>Échanger par fichier (sans compte)</h2>
             <p class="hint">Chacun installe Nos sorties sur son téléphone. Pour avoir les mêmes sorties, envoyez-vous le fichier de temps en temps : celui qui le reçoit l'ouvre avec « Recevoir ses sorties ». Les sorties sont ajoutées aux siennes, rien n'est effacé en bloc : pour une même sortie, la dernière modification gagne, et une sortie supprimée par l'un disparaît aussi chez l'autre.</p>
-            <label class="check"><input type="checkbox" id="share-media" checked> Avec les photos et vidéos</label>
+            <label class="check"><input type="checkbox" id="share-media"> Avec les photos et vidéos (le fichier passera par l'application d'envoi choisie)</label>
             <div class="btns">
               <button type="button" class="btn" id="share-send">Envoyer mes sorties</button>
               <label class="btn ghost file-btn">Recevoir ses sorties<input type="file" id="share-receive" accept=".json,application/json"></label>
@@ -164,6 +164,7 @@
           <section class="card">
             <h2>Sauvegarde</h2>
             <p class="hint">Vos sorties, photos et vidéos restent sur cet appareil, dans ce navigateur : rien n'est envoyé sur internet. Téléchargez une sauvegarde de temps en temps ; elle sert aussi à tout copier sur un autre téléphone. Attention : si vous effacez les données du navigateur ou désinstallez l'application, tout ce qui n'est pas sauvegardé est perdu.</p>
+            <p class="hint"><b>Changement de téléphone</b> : sur iPhone, choisissez « Enregistrer dans Fichiers » quand la fenêtre de partage s'ouvre, puis mettez le fichier hors du téléphone (iCloud Drive, AirDrop ou ordinateur). Sur le nouveau téléphone, ajoutez l'application à l'écran d'accueil depuis Safari, puis « Restaurer une sauvegarde ».</p>
             <p class="hint" id="storage-use"></p>
             <p class="hint" id="backup-last"></p>
             <label class="check"><input type="checkbox" id="backup-media" checked> Inclure les photos et vidéos</label>
@@ -191,7 +192,7 @@
     </main>
 
     <button type="button" id="fab" class="fab" aria-label="Ajouter une sortie">+</button>
-    <footer class="foot">Nos sorties · version 3</footer>
+    <footer class="foot">Nos sorties · version 4</footer>
   </div>
 
   <!-- ===== Fenêtre : sortie ===== -->
@@ -258,12 +259,12 @@
 
   <div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo" class="link-btn" hidden>Annuler</button></div>
 
-  <script src="config.js?v=3"></script>
+  <script src="config.js?v=4"></script>
   <script src="vendor/supabase-2.119.2.js"></script>
-  <script src="core.js?v=3"></script>
-  <script src="media.js?v=3"></script>
-  <script src="sync.js?v=3"></script>
-  <script src="lock.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="core.js?v=4"></script>
+  <script src="media.js?v=4"></script>
+  <script src="sync.js?v=4"></script>
+  <script src="lock.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

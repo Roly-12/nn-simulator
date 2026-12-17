@@ -114,12 +114,14 @@ test('échange à deux : fusion sans rien perdre, suppressions suivies', () => {
 test('synchronisation en direct : une modification reçue ne remplace que plus ancien', () => {
   const d = { sorties: [Object.assign(S.cleanSortie(base({ id: 'a', title: 'Plage' })), { updated: 100 })], idees: [], deleted: [], settings: { names: ['', ''], since: '' } };
   assert.strictEqual(S.applyRemote(d, { id: 'a', kind: 'sortie', data: { title: 'Ancien', date: '2026-12-01' }, updated: 50 }), false);
-  assert.strictEqual(S.applyRemote(d, { id: 'a', kind: 'sortie', data: { title: 'Plage au soleil', date: '2026-12-01', media: ['m1'], mt: { m1: 'v', x: 'bad' } }, updated: 150 }), true);
+  d.sorties[0].media = ['photo-locale'];
+  assert.strictEqual(S.applyRemote(d, { id: 'a', kind: 'sortie', data: { title: 'Plage au soleil', date: '2026-12-01', media: ['autre'] }, updated: 150 }), true);
   assert.strictEqual(d.sorties[0].title, 'Plage au soleil');
   assert.strictEqual(d.sorties[0].updated, 150);
-  assert.deepStrictEqual(d.sorties[0].mt, { m1: 'v' });
+  assert.deepStrictEqual(d.sorties[0].media, ['photo-locale'], 'les photos de ce téléphone restent, celles de l\'autre ne viennent pas');
   assert.strictEqual(S.applyRemote(d, { id: 'b', kind: 'sortie', data: { title: 'Ciné', date: '2026-12-02' }, updated: 10 }), true);
   assert.strictEqual(d.sorties.length, 2);
+  assert.deepStrictEqual(d.sorties[1].media, []);
   // suppression reçue
   assert.strictEqual(S.applyRemote(d, { id: 'b', kind: 'sortie', data: null, updated: 20, deleted: true }), true);
   assert.deepStrictEqual(d.sorties.map((s) => s.id), ['a']);

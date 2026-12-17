@@ -243,6 +243,7 @@
 
   /**
    * Applique une ligne reçue du serveur ({ id, kind, data, updated, deleted }) à nos données, si elle est plus récente.
+   * Les photos et vidéos d'une sortie restent celles de ce téléphone.
    * Renvoie true si quelque chose a changé.
    */
   function applyRemote(data, row) {
@@ -276,8 +277,12 @@
       clean = row.kind === 'sortie' ? cleanSortie(row.data) : cleanIdee(row.data);
     } catch (e) { return false; }
     clean.id = row.id;
-    if (row.kind === 'sortie') { clean.updated = up; if (row.data.mt) clean.mt = cleanTypes(row.data.mt); }
-    else clean.created = up;
+    if (row.kind === 'sortie') {
+      clean.updated = up;
+      // Les photos et vidéos ne voyagent pas : on garde celles de ce téléphone.
+      clean.media = local && local.media ? local.media.slice() : [];
+      delete clean.mt;
+    } else clean.created = up;
     if (idx >= 0) list[idx] = clean; else list.push(clean);
     return true;
   }

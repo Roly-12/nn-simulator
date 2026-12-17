@@ -54,7 +54,7 @@ Adresse : https://roly-12.github.io/nn-simulator/sorties/
 - **Bilan** de l'année : nombre de sorties, note moyenne, photos et vidéos, dépenses, mois par mois, catégorie préférée, plus belle sortie
 - **Nous deux** : prénoms et date de début (« ensemble depuis 2 ans, 9 mois et 7 jours »)
 - **À deux, sur deux téléphones** : « Envoyer mes sorties » crée un fichier à envoyer (WhatsApp, e-mail…) ; l'autre l'ouvre avec « Recevoir ses sorties ». Les sorties sont **fusionnées** (la dernière modification gagne, les suppressions passent aussi chez l'autre), photos et vidéos comprises, sans rien envoyer à un serveur
-- **Synchronisation en direct** entre les deux téléphones (facultative, avec un espace Supabase gratuit : voir `sorties/SYNCHRO.md`) : chacun son compte, un code pour rejoindre l'espace de l'autre, mises à jour en direct, file d'attente hors ligne envoyée au retour du réseau, photos téléchargées tout de suite et vidéos à l'ouverture. Seules les deux personnes de l'espace ont accès aux données (règles d'accès dans `sorties/supabase.sql`)
+- **Synchronisation en direct** du texte entre les deux téléphones (facultative, avec un espace Supabase gratuit : voir `sorties/SYNCHRO.md`) : chacun son compte, un code pour rejoindre l'espace de l'autre, mises à jour en direct, file d'attente hors ligne envoyée au retour du réseau. **Les photos et vidéos ne sont jamais envoyées sur internet** : chaque téléphone garde les siennes. Seules les deux personnes de l'espace ont accès aux données (règles d'accès dans `sorties/supabase.sql`)
 - **Code PIN** propre à l'application ; **sauvegarde / restauration** dans un fichier, photos et vidéos comprises (une ligne par fichier, lue par morceaux pour supporter les grosses sauvegardes). Rien n'est envoyé sur internet.
 
 | Fichier | Rôle |
@@ -62,7 +62,7 @@ Adresse : https://roly-12.github.io/nn-simulator/sorties/
 | `sorties/core.js` | Calculs (fonctions pures, testées dans `test/sorties.test.js`) |
 | `sorties/media.js` | Photos et vidéos : stockage IndexedDB, réduction, miniatures, sauvegarde |
 | `sorties/lock.js` | Code PIN (repris de N&N Suivi) |
-| `sorties/sync.js` | Synchronisation en direct (file d'attente, réception, photos et vidéos) |
+| `sorties/sync.js` | Synchronisation en direct du texte (file d'attente, réception) |
 | `sorties/supabase.sql`, `sorties/SYNCHRO.md`, `sorties/config.js` | Installation de l'espace en ligne, guide, adresse et clé publique |
 | `sorties/vendor/` | Bibliothèque Supabase (supabase-js 2.119.2), gardée ici pour marcher hors ligne |
 | `sorties/app.js` | Interface |

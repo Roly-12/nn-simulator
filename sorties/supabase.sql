@@ -1,6 +1,7 @@
 -- Nos sorties — installation de la synchronisation en direct (à coller une seule fois dans Supabase :
 -- menu « SQL Editor », « New query », coller tout ce fichier, puis « Run »).
--- Chaque couple a son « espace » ; seules les deux personnes de l'espace peuvent lire ou modifier ses sorties et ses photos.
+-- Chaque couple a son « espace » ; seules les deux personnes de l'espace peuvent lire ou modifier ses sorties.
+-- Seul le texte est stocké ici (sorties, idées, prénoms) : les photos et vidéos restent sur les téléphones.
 
 create table if not exists public.couples (
   id uuid primary key default gen_random_uuid(),
@@ -102,18 +103,4 @@ do $$ begin
   alter publication supabase_realtime add table public.items;
 exception when duplicate_object then null; end $$;
 
--- Photos et vidéos : dossier « media/<espace>/ », privé.
-insert into storage.buckets (id, name, public) values ('media', 'media', false) on conflict (id) do nothing;
-
-drop policy if exists "media lire" on storage.objects;
-create policy "media lire" on storage.objects for select to authenticated
-  using (bucket_id = 'media' and (storage.foldername(name))[1] = public.my_couple()::text);
-drop policy if exists "media ajouter" on storage.objects;
-create policy "media ajouter" on storage.objects for insert to authenticated
-  with check (bucket_id = 'media' and (storage.foldername(name))[1] = public.my_couple()::text);
-drop policy if exists "media modifier" on storage.objects;
-create policy "media modifier" on storage.objects for update to authenticated
-  using (bucket_id = 'media' and (storage.foldername(name))[1] = public.my_couple()::text);
-drop policy if exists "media supprimer" on storage.objects;
-create policy "media supprimer" on storage.objects for delete to authenticated
-  using (bucket_id = 'media' and (storage.foldername(name))[1] = public.my_couple()::text);
+-- Les photos et vidéos ne sont jamais envoyées : rien n'est stocké en ligne à part le texte.

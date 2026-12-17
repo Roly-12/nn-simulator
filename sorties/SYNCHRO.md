@@ -1,6 +1,7 @@
 # Nos sorties — activer la synchronisation en direct
 
-Avec la synchronisation, vos sorties, idées, photos et vidéos apparaissent en direct sur vos deux téléphones.
+Avec la synchronisation, vos sorties, idées et prénoms apparaissent en direct sur vos deux téléphones.
+**Les photos et vidéos ne vont jamais sur internet** : chacun garde les siennes sur son téléphone.
 Il faut un espace en ligne gratuit, chez **Supabase**. Une seule personne le crée, une seule fois (10 minutes environ).
 
 ## 1. Créer l'espace en ligne
@@ -49,6 +50,6 @@ Deux possibilités :
 
 - **Sans connexion**, l'application marche normalement. Les modifications attendent sur le téléphone et partent dès que le réseau revient.
 - Si vous modifiez tous les deux la même sortie, c'est **la dernière modification qui est gardée**. Une sortie supprimée par l'un disparaît aussi chez l'autre.
-- **Photos** : les photos de l'autre sont téléchargées tout de suite. **Vidéos** : seule la miniature est téléchargée ; la vidéo l'est quand on l'ouvre, pour ne pas vider le forfait internet.
-- **Limites de l'offre gratuite de Supabase** (à vérifier sur https://supabase.com/pricing : elles peuvent changer) : 1 Go pour les photos et vidéos, **50 Mo au plus par fichier** (une vidéo plus lourde reste sur le téléphone qui l'a prise), et le projet est **mis en pause après une semaine sans aucune utilisation**. Dans ce cas, l'application continue de marcher hors ligne ; il suffit de se connecter sur supabase.com et d'appuyer sur « Restore project ». Rien n'est perdu.
-- La sauvegarde dans un fichier (Réglages, Sauvegarde) reste utile : gardez-en une de temps en temps.
+- **Photos et vidéos** : elles restent sur le téléphone qui les a ajoutées. Si l'autre modifie la sortie, vos photos restent attachées à la sortie chez vous. Si une sortie est supprimée, ses photos et vidéos sont supprimées sur chaque téléphone.
+- **Offre gratuite de Supabase** (à vérifier sur https://supabase.com/pricing : les conditions peuvent changer) : le texte de vos sorties tient très largement dans la place offerte, mais le projet est **mis en pause après une semaine sans aucune utilisation**. Dans ce cas, l'application continue de marcher hors ligne ; il suffit de se connecter sur supabase.com et d'appuyer sur « Restore project ». Rien n'est perdu.
+- **La sauvegarde dans un fichier reste indispensable pour les photos et vidéos** (Réglages, Sauvegarde) : c'est la seule copie en dehors du téléphone.

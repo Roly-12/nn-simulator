@@ -146,19 +146,6 @@
     });
   }
 
-  /** Range un fichier reçu de l'autre téléphone (avec son identifiant d'origine) et lui fait une miniature. */
-  function fromDownload(id, sortieId, blob, type, thumb) {
-    var mime = blob.type && blob.type !== 'application/octet-stream' ? blob.type : (type === 'video' ? 'video/mp4' : 'image/jpeg');
-    var make = thumb ? Promise.resolve(thumb) : type === 'video' ? videoThumb(blob)
-      : loadImage(blob).then(function (r) {
-        return draw(r.img, r.img.naturalWidth, r.img.naturalHeight, THUMB_MAX, 0.75).then(function (t) { URL.revokeObjectURL(r.url); return t; });
-      })['catch'](function () { return null; });
-    return make.then(function (t) {
-      var rec = { id: id, sortieId: sortieId, type: type, mime: mime, name: '', created: Date.now(), blob: blob, thumb: t || null };
-      return put(rec).then(function () { return rec; });
-    });
-  }
-
   // ---------- Sauvegarde ----------
 
   function blobToBase64(blob) {
@@ -238,7 +225,7 @@
   }
 
   root.Media = {
-    fromDownload: fromDownload, open: open, put: put, get: get, delMany: delMany, clear: clear, keys: keys, each: each, prepare: prepare,
+    open: open, put: put, get: get, delMany: delMany, clear: clear, keys: keys, each: each, prepare: prepare,
     toLine: toLine, fromLine: fromLine, readLines: readLines, persist: persist, estimate: estimate
   };
 })(this);
