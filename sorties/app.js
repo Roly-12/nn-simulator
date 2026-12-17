@@ -62,6 +62,7 @@
       sorties: Array.isArray(d.sorties) ? d.sorties : [],
       idees: Array.isArray(d.idees) ? d.idees : [],
       settings: d.settings || { names: ['', ''], since: '' },
+      deleted: Array.isArray(d.deleted) ? d.deleted : [],
       lastBackup: d.lastBackup || 0
     };
   }
@@ -78,6 +79,12 @@
   if (!S.isISO(ui.sel)) ui.sel = today();
   function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ view: ui.view, y: ui.y, m: ui.m, sel: ui.sel, cat: ui.cat })); } catch (e) { /* rien */ } }
 
+  /** Garde la trace d'une suppression, pour qu'elle passe aussi sur le téléphone de l'autre lors d'un échange. */
+  function forget(id) {
+    data.deleted = (data.deleted || []).filter(function (d) { return d.id !== id; });
+    data.deleted.unshift({ id: id, at: Date.now() });
+    if (data.deleted.length > 2000) data.deleted.length = 2000;
+  }
   function findSortie(id) { for (var i = 0; i < data.sorties.length; i++) if (data.sorties[i].id === id) return data.sorties[i]; return null; }
 
   // ---------- Miniatures ----------
@@ -297,7 +304,9 @@
           h('button', { type: 'button', className: 'btn small ghost', onclick: function () {
             var i = data.idees.indexOf(idea);
             data.idees.splice(i, 1); save(); renderIdeas();
-            toast('Idée supprimée', function () { data.idees.splice(i, 0, idea); save(); renderIdeas(); });
+            var undone = false;
+            toast('Idée supprimée', function () { undone = true; data.idees.splice(i, 0, idea); save(); renderIdeas(); },
+              function () { if (!undone) { forget(idea.id); save(); } });
           } }, 'Supprimer')
         ])
       ]));
@@ -552,7 +561,7 @@
     var isNew = !form.original;
     if (isNew) data.sorties.push(rec);
     else data.sorties[data.sorties.indexOf(form.original)] = rec;
-    if (form.ideaId) data.idees = data.idees.filter(function (i) { return i.id !== form.ideaId; });
+    if (form.ideaId) { data.idees = data.idees.filter(function (i) { return i.id !== form.ideaId; }); forget(form.ideaId); }
     M.delMany(form.removed); forgetThumbs(form.removed);
     save();
     form.added = [];
@@ -576,7 +585,7 @@
       data.sorties.splice(i, 0, orig); save(); refresh();
       M.delMany(added); forgetThumbs(added);
     }, function () {
-      if (!undone) { M.delMany(all); forgetThumbs(all); }
+      if (!undone) { M.delMany(all); forgetThumbs(all); forget(orig.id); save(); }
     });
   }
 
@@ -615,12 +624,14 @@
 
   // ---------- Sauvegarde ----------
 
-  function exportBackup() {
-    var withMedia = $('backup-media').checked;
+  function exportBackup(forPartner) {
+    var withMedia = forPartner ? $('share-media').checked : $('backup-media').checked;
     var parts = [], count = 0, bytes = 0;
-    var prog = $('backup-progress');
-    $('backup-error').hidden = true;
-    $('backup-export').disabled = true;
+    var prog = forPartner ? $('share-progress') : $('backup-progress');
+    var errBox = forPartner ? $('share-error') : $('backup-error');
+    var btn = forPartner ? $('share-send') : $('backup-export');
+    errBox.hidden = true;
+    btn.disabled = true;
     var ids = {};
     data.sorties.forEach(function (s) { (s.media || []).forEach(function (id) { ids[id] = 1; }); });
     var p = withMedia ? M.each(function (rec, i, n) {
@@ -630,25 +641,26 @@
     })['catch'](function () { /* pas de photos lisibles */ }) : Promise.resolve();
     p.then(function () {
       parts.unshift(S.makeBackup(data, count));
-      var name = 'nos-sorties-' + today() + '.json';
+      var name = (forPartner ? 'nos-sorties-a-partager-' : 'nos-sorties-') + today() + '.json';
       var blob = new Blob(parts, { type: 'application/json' });
       var file = null;
       try { file = new File([blob], name, { type: 'application/json' }); } catch (e) { /* vieux navigateur */ }
       var standalone = window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-      if (file && standalone && navigator.canShare && navigator.canShare({ files: [file] })) {
+      if (file && (standalone || forPartner) && navigator.canShare && navigator.canShare({ files: [file] })) {
         return navigator.share({ files: [file], title: name }).then(done, function (e) { if (!e || e.name !== 'AbortError') download(blob, name); else prog.textContent = ''; });
       }
       download(blob, name);
       done();
       function done() {
         data.lastBackup = Date.now(); save();
-        prog.textContent = 'Sauvegarde prête (' + S.sizeLabel(blob.size) + (count ? ', ' + plural(count, 'photo ou vidéo', 'photos et vidéos') : '') + ').';
         renderSettings();
+        prog.textContent = (forPartner ? 'Fichier prêt à envoyer (' : 'Sauvegarde prête (') + S.sizeLabel(blob.size) + (count ? ', ' + plural(count, 'photo ou vidéo', 'photos et vidéos') : '') + ').' +
+          (forPartner ? ' Envoyez-le (WhatsApp, e-mail…) ; l\'autre l\'ouvre avec « Recevoir ses sorties ».' : '');
       }
     })['catch'](function (e) {
-      $('backup-error').textContent = 'La sauvegarde n\'a pas pu être créée' + (e && e.message ? ' : ' + e.message : '.');
-      $('backup-error').hidden = false;
-    }).then(function () { $('backup-export').disabled = false; });
+      errBox.textContent = 'Le fichier n\'a pas pu être créé' + (e && e.message ? ' : ' + e.message : '.');
+      errBox.hidden = false;
+    }).then(function () { btn.disabled = false; });
   }
   function download(blob, name) {
     var url = URL.createObjectURL(blob);
@@ -676,7 +688,7 @@
           });
         }).then(function () {
           forgetThumbs(Object.keys(thumbUrls));
-          data.sorties = header.sorties; data.idees = header.idees; data.settings = header.settings;
+          data.sorties = header.sorties; data.idees = header.idees; data.settings = header.settings; data.deleted = header.deleted;
           save(); refresh();
           prog.textContent = 'Sauvegarde restaurée : ' + plural(header.sorties.length, 'sortie', 'sorties') + ', ' + plural(count, 'photo ou vidéo', 'photos et vidéos') + (bad ? ' (' + bad + ' illisible' + (bad > 1 ? 's' : '') + ')' : '') + '.';
         })['catch'](function (e) {
@@ -688,8 +700,45 @@
     })['catch'](function (e) { err.textContent = e.message; err.hidden = false; });
   }
 
+  /** Reçoit le fichier envoyé par l'autre téléphone et l'ajoute à nos sorties (fusion, rien n'est remplacé en bloc). */
+  function receiveShared(file) {
+    var err = $('share-error'), prog = $('share-progress');
+    err.hidden = true;
+    var header = null;
+    M.readLines(file, function (line) { header = S.readBackup(line); return false; }).then(function () {
+      if (!header) throw new Error('Ce fichier est vide.');
+      var merged = S.mergeData(data, header);
+      var keep = {};
+      merged.sorties.forEach(function (x) { (x.media || []).forEach(function (id) { keep[id] = 1; }); });
+      prog.textContent = 'Réception…';
+      var first = true, count = 0;
+      return M.keys().then(function (have) {
+        var exists = {};
+        have.forEach(function (id) { exists[id] = 1; });
+        return M.readLines(file, function (line) {
+          if (first) { first = false; return null; }
+          var m = S.readMediaLine(line);
+          if (!m || exists[m.id] || !keep[m.id]) return null;
+          return M.put(M.fromLine(m)).then(function () { exists[m.id] = 1; count += 1; prog.textContent = 'Réception : ' + plural(count, 'photo ou vidéo', 'photos et vidéos') + '…'; });
+        }).then(function () {
+          // Les photos et vidéos des sorties supprimées ne servent plus.
+          var unused = have.filter(function (id) { return !keep[id]; });
+          if (!form) { M.delMany(unused); forgetThumbs(unused); }
+          data.sorties = merged.sorties; data.idees = merged.idees; data.deleted = merged.deleted; data.settings = merged.settings;
+          save(); refresh();
+          var bits = [];
+          if (merged.added) bits.push(plural(merged.added, 'nouvelle sortie', 'nouvelles sorties'));
+          if (merged.changed) bits.push(plural(merged.changed, 'sortie mise à jour', 'sorties mises à jour'));
+          if (merged.removed) bits.push(plural(merged.removed, 'sortie supprimée', 'sorties supprimées'));
+          if (count) bits.push(plural(count, 'photo ou vidéo reçue', 'photos et vidéos reçues'));
+          prog.textContent = bits.length ? 'C\'est fait : ' + bits.join(', ') + '.' : 'Rien de nouveau : vous aviez déjà les mêmes sorties.';
+        });
+      });
+    })['catch'](function (e) { prog.textContent = ''; err.textContent = e && e.message ? e.message : 'Réception impossible.'; err.hidden = false; });
+  }
+
   function resetAll(then) {
-    data = { sorties: [], idees: [], settings: { names: ['', ''], since: '' }, lastBackup: 0 };
+    data = { sorties: [], idees: [], settings: { names: ['', ''], since: '' }, deleted: [], lastBackup: 0 };
     save();
     forgetThumbs(Object.keys(thumbUrls));
     M.clear()['catch'](function () { /* rien */ }).then(function () { refresh(); if (then) then(); });
@@ -757,7 +806,9 @@
   $('pin-cancel').addEventListener('click', function () { $('pin-form').hidden = true; renderPin(); });
   $('lock-btn').addEventListener('click', function () { L.lockNow(); });
 
-  $('backup-export').addEventListener('click', exportBackup);
+  $('backup-export').addEventListener('click', function () { exportBackup(false); });
+  $('share-send').addEventListener('click', function () { exportBackup(true); });
+  $('share-receive').addEventListener('change', function () { var f = this.files[0]; this.value = ''; if (f) receiveShared(f); });
   $('backup-import').addEventListener('change', function () { var f = this.files[0]; this.value = ''; if (f) importBackup(f); });
   $('reset-all').addEventListener('click', function () {
     ask('Effacer toutes les sorties, idées, photos et vidéos de cet appareil ? Cette action est définitive.', 'Tout effacer', function () { resetAll(function () { toast('Tout a été effacé'); }); });

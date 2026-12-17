@@ -53,6 +53,7 @@ Adresse : https://roly-12.github.io/nn-simulator/sorties/
 - **Idées** de sorties à faire, à « Planifier » d'un geste
 - **Bilan** de l'année : nombre de sorties, note moyenne, photos et vidéos, dépenses, mois par mois, catégorie préférée, plus belle sortie
 - **Nous deux** : prénoms et date de début (« ensemble depuis 2 ans, 9 mois et 7 jours »)
+- **À deux, sur deux téléphones** : « Envoyer mes sorties » crée un fichier à envoyer (WhatsApp, e-mail…) ; l'autre l'ouvre avec « Recevoir ses sorties ». Les sorties sont **fusionnées** (la dernière modification gagne, les suppressions passent aussi chez l'autre), photos et vidéos comprises, sans rien envoyer à un serveur
 - **Code PIN** propre à l'application ; **sauvegarde / restauration** dans un fichier, photos et vidéos comprises (une ligne par fichier, lue par morceaux pour supporter les grosses sauvegardes). Rien n'est envoyé sur internet.
 
 | Fichier | Rôle |

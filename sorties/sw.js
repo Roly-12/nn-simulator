@@ -1,15 +1,15 @@
 /* Nos sorties — fonctionnement hors ligne.
    Les fichiers de l'application sont gardés en cache : elle s'ouvre même sans connexion.
    Changer VERSION à chaque mise à jour des fichiers pour que les téléphones la reçoivent. */
-var VERSION = 'nos-sorties-v1';
+var VERSION = 'nos-sorties-v2';
 var FILES = [
   './',
   'index.html',
-  'style.css?v=1',
-  'core.js?v=1',
-  'media.js?v=1',
-  'lock.js?v=1',
-  'app.js?v=1',
+  'style.css?v=2',
+  'core.js?v=2',
+  'media.js?v=2',
+  'lock.js?v=2',
+  'app.js?v=2',
   'manifest.webmanifest',
   'icons/favicon-48.png',
   'icons/icon-192.png',

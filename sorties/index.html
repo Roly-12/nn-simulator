@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <!-- ===== Écran de verrouillage ===== -->
@@ -134,6 +134,17 @@
             </form>
           </section>
           <section class="card">
+            <h2>À deux, sur deux téléphones</h2>
+            <p class="hint">Chacun installe Nos sorties sur son téléphone. Pour avoir les mêmes sorties, envoyez-vous le fichier de temps en temps : celui qui le reçoit l'ouvre avec « Recevoir ses sorties ». Les sorties sont ajoutées aux siennes, rien n'est effacé en bloc : pour une même sortie, la dernière modification gagne, et une sortie supprimée par l'un disparaît aussi chez l'autre.</p>
+            <label class="check"><input type="checkbox" id="share-media" checked> Avec les photos et vidéos</label>
+            <div class="btns">
+              <button type="button" class="btn" id="share-send">Envoyer mes sorties</button>
+              <label class="btn ghost file-btn">Recevoir ses sorties<input type="file" id="share-receive" accept=".json,application/json"></label>
+            </div>
+            <p class="hint" id="share-progress" role="status"></p>
+            <p class="error" id="share-error" role="alert" hidden></p>
+          </section>
+          <section class="card">
             <h2>Code de verrouillage</h2>
             <p class="hint" id="pin-status"></p>
             <form id="pin-form" class="pin-form" novalidate hidden>
@@ -175,7 +186,7 @@
     </main>
 
     <button type="button" id="fab" class="fab" aria-label="Ajouter une sortie">+</button>
-    <footer class="foot">Nos sorties · version 1</footer>
+    <footer class="foot">Nos sorties · version 2</footer>
   </div>
 
   <!-- ===== Fenêtre : sortie ===== -->
@@ -242,9 +253,9 @@
 
   <div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo" class="link-btn" hidden>Annuler</button></div>
 
-  <script src="core.js?v=1"></script>
-  <script src="media.js?v=1"></script>
-  <script src="lock.js?v=1"></script>
-  <script src="app.js?v=1"></script>
+  <script src="core.js?v=2"></script>
+  <script src="media.js?v=2"></script>
+  <script src="lock.js?v=2"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

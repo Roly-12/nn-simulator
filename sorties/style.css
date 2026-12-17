@@ -251,3 +251,4 @@ input:focus, select:focus, textarea:focus { border-color: var(--rose); outline: 
 .month-group h3 span { text-transform: none; }
 .months .m .s { display: none; }
 @media (max-width: 500px) { .months .m .l { display: none; } .months .m .s { display: inline; } }
+.card > h2 { margin-bottom: 10px; }

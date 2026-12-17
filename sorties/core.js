@@ -162,12 +162,15 @@
     try { data = JSON.parse(text); } catch (e) { throw new Error('Ce fichier n\'est pas une sauvegarde de Nos sorties.'); }
     if (!data || data.app !== 'nos-sorties' || !Array.isArray(data.sorties)) throw new Error('Ce fichier n\'est pas une sauvegarde de Nos sorties.');
     var sorties = [], idees = [];
-    data.sorties.forEach(function (s) { try { sorties.push(Object.assign(cleanSortie(s), { updated: s.updated || Date.now() })); } catch (e) { /* ignorée */ } });
+    data.sorties.forEach(function (s) { try { sorties.push(Object.assign(cleanSortie(s), { updated: Number(s.updated) || Date.now() })); } catch (e) { /* ignorée */ } });
     (data.idees || []).forEach(function (s) { try { idees.push(cleanIdee(s)); } catch (e) { /* ignorée */ } });
     var st = data.settings || {};
+    var deleted = (Array.isArray(data.deleted) ? data.deleted : []).filter(function (d) { return d && typeof d.id === 'string' && Number(d.at) > 0; })
+      .map(function (d) { return { id: d.id, at: Number(d.at) }; });
     return {
       sorties: sorties,
       idees: idees,
+      deleted: deleted,
       settings: { names: [String((st.names || [])[0] || '').slice(0, 40), String((st.names || [])[1] || '').slice(0, 40)], since: isISO(st.since) ? st.since : '' }
     };
   }
@@ -177,7 +180,7 @@
    * Ligne 1 : sorties, idées et réglages. Lignes suivantes : une photo ou vidéo chacune (contenu en base64).
    */
   function makeBackup(state, mediaCount) {
-    return JSON.stringify({ app: 'nos-sorties', version: 1, saved: new Date().toISOString(), mediaCount: mediaCount || 0, sorties: state.sorties, idees: state.idees, settings: state.settings });
+    return JSON.stringify({ app: 'nos-sorties', version: 1, saved: new Date().toISOString(), mediaCount: mediaCount || 0, sorties: state.sorties, idees: state.idees, settings: state.settings, deleted: state.deleted || [] });
   }
 
   /** Vérifie une ligne « photo ou vidéo » d'une sauvegarde. Renvoie null si elle n'est pas valable. */
@@ -190,6 +193,42 @@
     if (!/^(image|video)\/[\w.+-]+$/.test(mime)) mime = m.type === 'image' ? 'image/jpeg' : 'video/mp4';
     return { id: m.id, sortieId: m.sortieId, type: m.type, mime: mime, name: String(m.name || '').slice(0, 200),
       created: Number(m.created) || Date.now(), data: m.data, thumb: typeof m.thumb === 'string' ? m.thumb : '' };
+  }
+
+  /**
+   * Fusionne les sorties reçues de l'autre téléphone avec les nôtres, sans rien écraser à l'aveugle :
+   * pour une même sortie, la version modifiée le plus récemment gagne ; une sortie supprimée d'un côté
+   * (après sa dernière modification) disparaît des deux. Les prénoms et la date gardent nos valeurs si elles sont remplies.
+   */
+  function mergeData(local, inc) {
+    var tomb = {};
+    (local.deleted || []).concat(inc.deleted || []).forEach(function (d) { if (!tomb[d.id] || d.at > tomb[d.id]) tomb[d.id] = d.at; });
+    function merge(a, b, stamp) {
+      var map = {}, order = [];
+      a.concat(b).forEach(function (x) {
+        if (!map[x.id]) { map[x.id] = x; order.push(x.id); }
+        else if (stamp(x) > stamp(map[x.id])) map[x.id] = x;
+      });
+      return order.map(function (id) { return map[id]; }).filter(function (x) { return !(tomb[x.id] && tomb[x.id] >= stamp(x)); });
+    }
+    var before = {};
+    local.sorties.forEach(function (x) { before[x.id] = x.updated || 0; });
+    var sorties = merge(local.sorties, inc.sorties, function (x) { return x.updated || x.created || 0; });
+    var idees = merge(local.idees, inc.idees, function (x) { return x.created || 0; });
+    var added = 0, changed = 0;
+    sorties.forEach(function (x) { if (!(x.id in before)) added += 1; else if ((x.updated || 0) > before[x.id]) changed += 1; });
+    var removed = local.sorties.filter(function (x) { return sorties.indexOf(x) < 0 && !sorties.some(function (y) { return y.id === x.id; }); }).length;
+    var ls = local.settings || {}, is = inc.settings || {};
+    var ln = ls.names || [], inn = is.names || [];
+    var deleted = Object.keys(tomb).map(function (id) { return { id: id, at: tomb[id] }; })
+      .sort(function (a, b) { return b.at - a.at; }).slice(0, 2000);
+    return {
+      sorties: sorties,
+      idees: idees,
+      deleted: deleted,
+      settings: { names: [ln[0] || inn[0] || '', ln[1] || inn[1] || ''], since: ls.since || is.since || '' },
+      added: added, changed: changed, removed: removed
+    };
   }
 
   /** Taille lisible : 1,2 Mo */
@@ -224,7 +263,7 @@
     monthGrid: monthGrid, cleanSortie: cleanSortie, cleanIdee: cleanIdee, byDate: byDate, onDay: onDay,
     upcoming: upcoming, past: past, search: search, fold: fold, catOf: catOf, catLabel: catLabel,
     stats: stats, years: years, readBackup: readBackup, makeBackup: makeBackup, together: together, uid: uid,
-    sizeLabel: sizeLabel, fitSize: fitSize, readMediaLine: readMediaLine
+    sizeLabel: sizeLabel, fitSize: fitSize, readMediaLine: readMediaLine, mergeData: mergeData
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Sorties = api;

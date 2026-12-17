@@ -93,3 +93,20 @@ test('tailles et réduction des photos', () => {
   assert.deepStrictEqual(S.fitSize(4000, 3000, 1600), { w: 1600, h: 1200 });
   assert.deepStrictEqual(S.fitSize(800, 600, 1600), { w: 800, h: 600 });
 });
+
+test('échange à deux : fusion sans rien perdre, suppressions suivies', () => {
+  const mk = (id, title, updated) => Object.assign(S.cleanSortie(base({ id, title })), { updated, created: 1 });
+  const moi = { sorties: [mk('a', 'Plage', 100), mk('b', 'Ciné', 100), mk('c', 'Resto', 100)], idees: [], deleted: [{ id: 'z', at: 50 }], settings: { names: ['Awa', ''], since: '' } };
+  const elle = { sorties: [mk('a', 'Plage au soleil', 200), mk('b', 'Ciné', 90), mk('d', 'Concert', 150)], idees: [S.cleanIdee({ id: 'i1', title: 'Zoo' })], deleted: [{ id: 'c', at: 300 }], settings: { names: ['X', 'Kofi'], since: '2024-01-01' } };
+  const r = S.mergeData(moi, elle);
+  assert.deepStrictEqual(r.sorties.map((s) => s.id + ':' + s.title), ['a:Plage au soleil', 'b:Ciné', 'd:Concert']);
+  assert.strictEqual(r.idees.length, 1);
+  assert.deepStrictEqual(r.settings, { names: ['Awa', 'Kofi'], since: '2024-01-01' });
+  assert.deepStrictEqual([r.added, r.changed, r.removed], [1, 1, 1]);
+  assert.deepStrictEqual(r.deleted.map((d) => d.id).sort(), ['c', 'z']);
+  // une sortie modifiée après sa suppression de l'autre côté est gardée
+  const r2 = S.mergeData({ sorties: [mk('c', 'Resto', 400)], idees: [], deleted: [], settings: {} }, { sorties: [], idees: [], deleted: [{ id: 'c', at: 300 }], settings: {} });
+  assert.strictEqual(r2.sorties.length, 1);
+  // la sauvegarde transporte les suppressions
+  assert.deepStrictEqual(S.readBackup(S.makeBackup(moi, 0)).deleted, [{ id: 'z', at: 50 }]);
+});
