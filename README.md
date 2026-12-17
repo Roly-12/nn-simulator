@@ -6,7 +6,6 @@ Ce dépôt contient plusieurs applications web indépendantes. Les applications 
 |---|---|---|
 | Simulateur de prêt N&N Investissement | `index.html` (racine) | Calcul d'un prêt de courte durée |
 | **N&N Suivi** | `suivi/index.html` | Suivi des dépenses, épargne et investissements réguliers |
-| **N&N Calendrier** | `calendrier/index.html` | Agenda de N&N Groupe : rendez-vous, réunions, échéances, rappels |
 | **Nos sorties** | `sorties/index.html` | Agenda personnel des sorties en couple, avec photos et vidéos |
 
 ---
@@ -38,26 +37,6 @@ Adresse : https://roly-12.github.io/nn-simulator/suivi/
 | `suivi/app.js` | Interface |
 | `suivi/sw.js` | Fonctionnement hors ligne. **Changer `VERSION` (et les `?v=` de `index.html`) à chaque mise à jour** pour que les téléphones la reçoivent |
 | `suivi/index.html`, `suivi/style.css`, `suivi/manifest.webmanifest` | Page, mise en forme, installation |
-
----
-
-# N&N Calendrier
-
-Agenda de N&N Groupe, en français, utilisable sur téléphone (installable, hors ligne) et ordinateur.
-
-Adresse : https://roly-12.github.io/nn-simulator/calendrier/
-
-- Vues **Mois**, **Semaine** et **Agenda** (liste des prochains jours), bouton « Aujourd'hui »
-- Événements à une heure précise ou **toute la journée**, sur **un ou plusieurs jours**, avec lieu, participants et notes
-- **Catégories** en couleur (réunion, rendez-vous client, échéance / paiement, déplacement, formation, personnel, anniversaire / fête, autre), à afficher ou masquer
-- **Répétitions** : chaque jour, du lundi au vendredi, chaque semaine, toutes les 2 semaines, chaque mois (le 31 devient le dernier jour des mois plus courts), chaque année, avec date de fin. Modifier ou supprimer une seule date, cette date et les suivantes, ou toute la série
-- **Rappels** (de l'heure même à une semaine avant) affichés dans l'application et en notification quand elle est ouverte ; **export .ics** vers l'agenda du téléphone, répétitions et rappels compris, pour être prévenu même application fermée
-- **Recherche** sans tenir compte des accents
-- **Partage par lien** : le bouton « Partager » d'un événement crée un lien `…/calendrier/#ajouter=…` ; en l'ouvrant, la personne confirme et l'événement s'ajoute à son agenda (sans doublon si le lien est rouvert)
-- **Code PIN** propre au calendrier, **sauvegarde / restauration**, données gardées sur l'appareil
-
-Fichiers : `calendrier/core.js` (dates, répétitions, rappels, export ; testés dans `test/calendrier.test.js`), `calendrier/app.js` (interface),
-`calendrier/ui.js` et `calendrier/lock.js` (repris de N&N Suivi), `calendrier/sw.js` (hors ligne : changer `VERSION` et les `?v=` à chaque mise à jour).
 
 ---
 
